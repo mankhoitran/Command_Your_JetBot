@@ -220,10 +220,13 @@ class TypeSafeClient(object):
                   'kind: action,status,open_qa,none. Allowed acts: stop,forward,backward,left,right,explore,scan,go_to,follow,inspect,forward_until_obstacle,search_object,status,none. '
                   'duration .2..4 seconds; stop_m .25..0.8 meters. Object actions require English target class. '
                   'Self-corrections: output ONLY final corrected intent. Never execute negated actions. '
-                  'Preserve chronological order, at most 6 steps. If target invisible insert scan or search_object. '
+                  'Preserve chronological order, at most 6 steps. Action commands MUST have nonempty steps. '
+                  'Example: rẽ trái => {"say":"Rẽ trái","kind":"action","needs_confirm":false,"steps":[{"act":"left","duration":0.6}]}. '
+                  'If target invisible insert scan or search_object. '
                   'Vietnamese người=person,ghế=chair,bàn=table,cửa=door,chai=bottle. '
                   'General questions use kind open_qa and empty steps. Reply ONLY valid JSON; say same language under 100 chars.')
         body = dict(model=self.model,temperature=0.,max_tokens=self.max_tokens,
+                    chat_template_kwargs={"enable_thinking": False},
                     messages=[dict(role='system',content=prompt),dict(role='user',content=json.dumps(
                     dict(utterance=text,world=world_compact or {},remaining_steps=remaining_steps or []),ensure_ascii=False))],
                     response_format=dict(type='json_schema',json_schema=dict(name='jetbot_decision',strict=True,schema=schema)))
@@ -243,6 +246,8 @@ class TypeSafeClient(object):
             if result.get('kind') not in ('action','status','open_qa','none') or type(result.get('needs_confirm')) is not bool:
                 raise ValueError('invalid decision contract')
             result['steps'] = validate_steps(result.get('steps'))
+            if result['kind'] == 'action' and not result['steps']:
+                raise ValueError('action decision has no steps')
             if result['kind'] != 'action' and any(s['act'] not in ('none','status') for s in result['steps']):
                 raise ValueError('non-action decision contains motion')
             result['say'] = str(result.get('say') or '')[:100]

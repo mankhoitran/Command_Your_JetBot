@@ -91,6 +91,7 @@ class ActionSequencer(object):
                     self.tools.cancel_scan()
                 self.planner.halt()
         if was_running:
+            self.tasks.cancel(reason)
             self.bus.emit(EventType.SEQUENCE_PREEMPTED, 'sequencer', {'reason': reason})
         self._wake.set()
 
@@ -136,7 +137,8 @@ class ActionSequencer(object):
             self.reason = error
             self.say = 'Motion is currently locked.' if error == 'motion_locked' else error
             self.tools.last_say = self.say
-            self.tasks.transition(FAILED, failure=error)
+            if self.tasks.state not in ('CANCELLED', 'COMPLETED', 'FAILED', 'IDLE'):
+                self.tasks.transition(FAILED, failure=error)
         elif not self._queue:
             self.tasks.transition(COMPLETED, action='sequence', progress=1.)
 

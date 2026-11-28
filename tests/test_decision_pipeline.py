@@ -43,7 +43,7 @@ class TestPlannerCompletion(unittest.TestCase):
         planner._compute()
         self.assertEqual(len(events), 1)
 
-class TestSequencer(unittest.TestCase):
+class SequencerFixture(object):
     def setUp(self):
         import time
         from jetbot_core.events import EventBus
@@ -73,6 +73,7 @@ class TestSequencer(unittest.TestCase):
         self.planner.mode = 'idle'
         self.bus.emit(EventType.STEP_COMPLETED,'test',{'step_id':a['sid']})
         self.seq._tick()
+class TestSequencer(SequencerFixture, unittest.TestCase):
     def test_sequencer_no_overwrite(self):
         import time
         self.seq.enqueue([{'act':a,'duration':.25} for a in ['forward','left','backward']])
@@ -130,6 +131,7 @@ class TestDecisionClient(unittest.TestCase):
         import json, time
         owner = self
         self.fallback, self.slow, self.invalid, self.formats = False, False, False, []
+        self.reply = None
         class Server(ThreadingMixIn, HTTPServer): daemon_threads=True
         class Handler(BaseHTTPRequestHandler):
             def log_message(self,*a): pass
@@ -141,6 +143,7 @@ class TestDecisionClient(unittest.TestCase):
                 if owner.slow: time.sleep(.15)
                 result=dict(say='ok',kind='action',needs_confirm=False,steps=[{'act':a,'duration':99} for a in ['forward','left','backward']])
                 if owner.invalid: result['steps'][1]['act']='fly'
+                if owner.reply is not None: result = owner.reply
                 data=json.dumps({'choices':[{'message':{'content':json.dumps(result)}}]}).encode()
                 self.send_response(200); self.end_headers()
                 try: self.wfile.write(data)
@@ -167,9 +170,21 @@ class TestDecisionClient(unittest.TestCase):
         self.invalid=True
         self.assertIsNone(self.client.decide('test'))
 
-class TestPipelineIntegration(TestSequencer):
+    def test_rejects_negated_motion_even_if_schema_valid(self):
+        self.reply=dict(say='go',kind='action',needs_confirm=False,steps=[{'act':'left','duration':.6}])
+        self.assertIsNone(self.client.decide('đừng rẽ trái'))
+        self.assertIn('prohibited',self.client.last_error)
+    def test_rejects_wrong_self_correction(self):
+        self.reply=dict(say='go',kind='action',needs_confirm=False,steps=[{'act':'forward','duration':1.}])
+        self.assertIsNone(self.client.decide('đi thẳng à không rẽ phải đi'))
+        self.assertIn('self-correction',self.client.last_error)
+    def test_accepts_final_corrected_action(self):
+        self.reply=dict(say='right',kind='action',needs_confirm=False,steps=[{'act':'right','duration':.6}])
+        self.assertEqual(self.client.decide('đi thẳng à không rẽ phải đi')['steps'],self.reply['steps'])
+
+class TestPipelineIntegration(SequencerFixture, unittest.TestCase):
     def setUp(self):
-        super(TestPipelineIntegration,self).setUp()
+        SequencerFixture.setUp(self)
         from jetbot_core.agent import Agent
         from types import SimpleNamespace
         self.network=[]
@@ -212,7 +227,7 @@ class TestPipelineIntegration(TestSequencer):
         self.seq._tick()
         self.assertEqual(self.tasks.failure_reason,'motion_locked')
 
-class TestMacroSafety(TestSequencer):
+class TestMacroSafety(SequencerFixture, unittest.TestCase):
     def test_obstacle_macro_success(self):
         self.world.update_obstacles(.3,[.3]*5,False,'center',1.,'test')
         self.seq.enqueue([{'act':'forward_until_obstacle','stop_m':.35}])
@@ -257,7 +272,7 @@ class TestNormalizerSpecEdges(unittest.TestCase):
         self.assertFalse(analyze('đi thẳng rồi nếu có ghế rẽ trái')['offline_complete'])
         self.assertEqual(analyze('đi thẳng rồi nếu có ghế rẽ trái')['offline_steps'],[])
 
-class TestEventIsolation(TestSequencer):
+class TestEventIsolation(SequencerFixture, unittest.TestCase):
     def test_callback_does_not_wait_for_slow_tool(self):
         import threading, time
         from jetbot_core.events import EventType
@@ -290,3 +305,73 @@ class TestEventIsolation(TestSequencer):
         self.seq.enqueue([{'act':'forward_until_obstacle'}]);self.seq._tick()
         self.assertEqual(self.calls,[])
         self.assertEqual(self.tasks.state,'COMPLETED')
+
+
+class TestAgentSpecStates(SequencerFixture, unittest.TestCase):
+    setUp = TestPipelineIntegration.setUp
+    # Only the new cases are collected below; share construction without repeating parent tests.
+    def test_stop_task_is_completed(self):
+        self.agent.submit('dừng lại')
+        self.assertEqual(self.tasks.state,'COMPLETED')
+        self.assertEqual(self.tasks.action,'stop')
+    def test_locked_failure_updates_agent_say(self):
+        self.safety.allow_motion=False
+        self.agent._handle({'text':'rẽ trái','source':'web'})
+        self.seq._tick()
+        self.assertEqual(self.agent.last_say,'Motion is currently locked.')
+    def test_offline_status_reports_state(self):
+        self.agent._handle({'text':'trạng thái','source':'web'})
+        self.assertEqual(self.tasks.state,'COMPLETED')
+        self.assertFalse(self.seq.is_running())
+        self.assertEqual(self.network,[])
+    def test_confirmation_never_dispatches(self):
+        self.decision.decide=lambda *args:dict(kind='action',steps=[{'act':'left'}],needs_confirm=True)
+        self.agent._handle({'text':'có nên quay sang trái không','source':'web'})
+        self.assertEqual(self.calls,[])
+        self.assertEqual(self.tasks.action,'waiting_confirmation')
+
+
+class TestThreadedExecution(unittest.TestCase):
+    def test_real_planner_and_sequencer_complete_in_order(self):
+        import time
+        from types import SimpleNamespace
+        from jetbot_core.events import EventBus,EventType
+        from jetbot_core.world import WorldState
+        from jetbot_core.task import TaskManager
+        from jetbot_core.navigation import LocalPlanner
+        from jetbot_core.tools import ToolRouter
+        from jetbot_core.sequencer import ActionSequencer
+        bus,world=EventBus(),WorldState()
+        safety=SimpleNamespace(allow_motion=True,estop=False,request=lambda cmd:None)
+        planner=LocalPlanner({},world,safety,bus)
+        tasks=TaskManager(world,bus)
+        tools=ToolRouter(world,safety,planner,SimpleNamespace(enabled=False),None,tasks,bus)
+        seq=ActionSequencer({},world,bus,tools,planner,tasks,safety)
+        started=[]
+        bus.subscribe(EventType.STEP_STARTED,lambda e:started.append(e.payload['act']))
+        seq.enqueue([dict(act=a,duration=.25) for a in ('forward','left','backward')])
+        t=time.monotonic()
+        planner.start();seq.start()
+        try:
+            deadline=t+2.5
+            while seq.is_running() and time.monotonic()<deadline: time.sleep(.01)
+            self.assertEqual(tasks.state,'COMPLETED')
+            self.assertEqual(started,['forward','left','backward'])
+            self.assertGreaterEqual(time.monotonic()-t,.70)
+        finally:
+            seq.stop();planner.stop()
+
+class TestCancellationLifecycle(SequencerFixture,unittest.TestCase):
+    def test_manual_cancel_sets_task_cancelled(self):
+        self.seq.enqueue([{'act':'left'},{'act':'right'}]);self.seq._tick()
+        self.seq.cancel('manual_override')
+        self.assertEqual(self.tasks.state,'CANCELLED')
+        self.assertFalse(self.seq.is_running())
+    def test_estop_after_agent_cancel_does_not_break_worker(self):
+        from jetbot_core.events import EventType
+        self.seq.enqueue([{'act':'left'}]);self.seq._tick()
+        self.tasks.cancel('estop')
+        self.bus.emit(EventType.EMERGENCY_STOP,'test',{})
+        self.seq._tick()
+        self.assertFalse(self.seq.is_running())
+        self.assertEqual(self.tasks.state,'CANCELLED')

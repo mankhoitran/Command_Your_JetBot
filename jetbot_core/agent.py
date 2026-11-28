@@ -135,6 +135,7 @@ class Agent(object):
         bus.subscribe(EventType.EMERGENCY_STOP, self._on_estop)
         bus.subscribe(EventType.SCAN_COMPLETED, self._on_scan_done)
         bus.subscribe(EventType.OBJECT_DETECTED, self._on_object)
+        bus.subscribe(EventType.TASK_FAILED, self._on_task_failed)
 
     def start(self):
         if self._thread is not None:
@@ -202,7 +203,8 @@ class Agent(object):
                 with self._lock:
                     self._pending = []
                 self.tools.dispatch('motion.stop', {})
-                self.tasks.cancel('voice_stop')
+                self.tasks.start(text[:80], goal=text)
+                self.tasks.transition(COMPLETED, action='stop', progress=1.)
                 self.last_say = 'Đã dừng.'
                 return item
         with self._lock:
@@ -273,6 +275,10 @@ class Agent(object):
                 self.tasks.transition(OBSERVING, action="scan_done", progress=0.3)
             except ValueError:
                 pass
+
+    def _on_task_failed(self, event):
+        if getattr(self, 'sequencer', None) and self.sequencer.reason:
+            self.last_say = self.sequencer.say
 
     def _on_object(self, event):
         if self.spatial is None:
@@ -487,7 +493,8 @@ class Agent(object):
         if analysis['is_emergency_stop']:
             self.sequencer.cancel('voice_stop')
             self.tools.dispatch('motion.stop', {})
-            self.tasks.cancel('voice_stop')
+            self.tasks.start(text[:80], goal=text)
+            self.tasks.transition(COMPLETED, action='stop', progress=1.)
             self.last_say = 'Đã dừng.'
             return
         def enqueue(steps, say=''):
@@ -504,6 +511,11 @@ class Agent(object):
                 steps = self._tools_to_steps(rows)
                 if steps is not None:
                     enqueue(steps); return
+        if analysis['offline_complete'] and analysis['offline_steps'] == [{'act':'status'}]:
+            self.last_say = self.world.summary_for_llm()[:240]
+            self.tasks.start(text[:80], goal=text)
+            self.tasks.transition(COMPLETED, action='status', progress=1.)
+            return
         if item.get('source') != 'nav' and analysis['offline_complete']:
             enqueue(analysis['offline_steps']); return
         plan = self.typesafe.decide(text, build_compact_world(self.world, self.safety)) if self.typesafe else None
@@ -512,6 +524,8 @@ class Agent(object):
         if plan:
             self.last_say = plan.get('say') or ''
             if plan.get('needs_confirm'):
+                self.tasks.start(text[:80], goal=text)
+                self.tasks.note_action('waiting_confirmation')
                 self.last_say = self.last_say or 'Vui lòng xác nhận lệnh.'
                 return
             if plan.get('kind') == 'action':

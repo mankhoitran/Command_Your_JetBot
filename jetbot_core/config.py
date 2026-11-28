@@ -78,7 +78,7 @@ DEFAULTS = {
         "recovery_s": 2.0,
     },
     "llm": {
-        "base_url": "http://192.168.20.150:8008/v1",
+        "base_url": "http://192.168.20.150:8443/v1",
         "model": "gemma-4-E4B-it-Q4_K_M",
         "timeout_s": 30,
         "max_tokens": 400,
@@ -87,7 +87,7 @@ DEFAULTS = {
         "enable_thinking": False,
     },
     "whisper": {
-        "base_url": "http://192.168.20.150:8003",
+        "base_url": "http://127.0.0.1:8003",
         "timeout_s": 90,
     },
     "typesafe": {

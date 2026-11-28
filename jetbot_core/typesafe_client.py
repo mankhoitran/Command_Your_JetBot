@@ -56,8 +56,10 @@ def _http_json(method, url, headers, body=None, timeout=8):
 class TypeSafeClient(object):
     def __init__(self, cfg):
         ts = cfg.get("typesafe", {})
-        self.api_url = ts.get("api_url") or DEFAULT_API_URL
-        self.model = ts.get("model") or DEFAULT_MODEL
+        self.provider = ts.get("provider", "openai_compat")
+        self.max_tokens = int(ts.get("max_tokens",160))
+        self.api_url = ts.get("api_url") or ("http://192.168.20.150:8777/v1" if self.provider == "openai_compat" else DEFAULT_API_URL)
+        self.model = ts.get("model") or ("h2o-lightning-4b" if self.provider == "openai_compat" else DEFAULT_MODEL)
         self.timeout = float(ts.get("timeout_s", 8))
         self.api_key = (
             ts.get("api_key")
@@ -66,7 +68,7 @@ class TypeSafeClient(object):
             or ""
         )
         enabled = bool(ts.get("enabled"))
-        if self.api_key:
+        if self.api_key and "enabled" not in ts:
             enabled = True
         self.enabled = enabled
         self.last_error = None
@@ -85,8 +87,10 @@ class TypeSafeClient(object):
         }
 
     def health(self):
-        if not self.enabled or not self.api_key:
+        if not self.enabled or (not self.api_key and self.provider != "openai_compat"):
             return False, "disabled"
+        if self.provider == "openai_compat":
+            return self._local_health()
         try:
             data = _http_json(
                 "GET",
@@ -108,6 +112,10 @@ class TypeSafeClient(object):
 
     def classify_intent(self, text):
         """Typed intent. Fail-open to None so the Agent can fall back to LLM."""
+        if self.provider == "openai_compat":
+            plan = self.decide(text)
+            if not plan or len(plan['steps']) != 1: return None
+            return dict(intent=plan['steps'][0]['act'], confidence=1., needs_confirm=float(plan['needs_confirm']))
         if not self.enabled or not self.api_key:
             return None
         body = {
@@ -177,3 +185,89 @@ class TypeSafeClient(object):
                     latency_s=time.time() - t0,
                 )
             return None
+
+
+    def _local_health(self):
+        from urllib.parse import urlsplit
+        origin = urlsplit(self.api_url)
+        last = None
+        for url in (origin.scheme+'://'+origin.netloc+'/health', self.api_url.rstrip('/')+'/models'):
+            try:
+                _http_json('GET',url,self._headers(),timeout=min(3.,self.timeout))
+                self.ok, self.last_error = True, None
+                return True, 'ok (%s)' % self.model
+            except Exception as exc: last = str(exc)
+        self.ok, self.last_error = False, last
+        return False, last
+
+    def decide(self, text, world_compact=None, remaining_steps=None):
+        if not self.enabled: return None
+        if self.provider != 'openai_compat':
+            intent = self.classify_intent(text)
+            if not intent or intent.get('intent') in (None,'unknown'): return None
+            return dict(say='',kind='status' if intent['intent']=='status' else 'action',
+                        needs_confirm=intent.get('needs_confirm',0)>=.7,steps=[{'act':intent['intent']}])
+        from .sequencer import validate_steps
+        schema = {'type':'object','additionalProperties':False,
+                  'required':['say','kind','needs_confirm','steps'],
+                  'properties':{'say':{'type':'string'},'kind':{'type':'string','enum':['action','status','open_qa','none']},
+                  'needs_confirm':{'type':'boolean'},'steps':{'type':'array','maxItems':6,'items':{
+                  'type':'object','additionalProperties':False,'required':['act'],'properties':{
+                  'act':{'type':'string','enum':['stop','forward','backward','left','right','explore','scan','go_to','follow','inspect','forward_until_obstacle','search_object','status','none']},
+                  'duration':{'type':'number'},'target':{'type':'string'},'stop_m':{'type':'number'}}}}}}
+        prompt = ('You are the real-time Decision Router for a wheeled JetBot with fixed front camera. '
+                  'Convert Vietnamese or English utterance and sensors to JSON say,kind,needs_confirm,steps. '
+                  'kind: action,status,open_qa,none. Allowed acts: stop,forward,backward,left,right,explore,scan,go_to,follow,inspect,forward_until_obstacle,search_object,status,none. '
+                  'duration .2..4 seconds; stop_m .25..8 meters. Object actions require English target class. '
+                  'Self-corrections: output ONLY final corrected intent. Never execute negated actions. '
+                  'Preserve chronological order, at most 6 steps. If target invisible insert scan or search_object. '
+                  'Vietnamese người=person,ghế=chair,bàn=table,cửa=door,chai=bottle. '
+                  'General questions use kind open_qa and empty steps. Reply ONLY valid JSON; say same language under 100 chars.')
+        body = dict(model=self.model,temperature=0.,max_tokens=self.max_tokens,
+                    messages=[dict(role='system',content=prompt),dict(role='user',content=json.dumps(
+                    dict(utterance=text,world=world_compact or {},remaining_steps=remaining_steps or []),ensure_ascii=False))],
+                    response_format=dict(type='json_schema',json_schema=dict(name='jetbot_decision',strict=True,schema=schema)))
+        self.last_request = body
+        started = time.time()
+        result = None
+        try:
+            try:
+                data = _http_json('POST',self.api_url.rstrip('/')+'/chat/completions',self._headers(),body,timeout=self.timeout)
+            except RuntimeError as exc:
+                if not str(exc).startswith('http 400:'): raise
+                body['response_format'] = {'type':'json_object'}
+                data = _http_json('POST',self.api_url.rstrip('/')+'/chat/completions',self._headers(),body,timeout=self.timeout)
+            content = data['choices'][0]['message']['content']
+            start, end = content.find('{'), content.rfind('}')
+            result = json.loads(content[start:end+1])
+            if result.get('kind') not in ('action','status','open_qa','none') or type(result.get('needs_confirm')) is not bool:
+                raise ValueError('invalid decision contract')
+            result['steps'] = validate_steps(result.get('steps'))
+            if result['kind'] != 'action' and any(s['act'] not in ('none','status') for s in result['steps']):
+                raise ValueError('non-action decision contains motion')
+            result['say'] = str(result.get('say') or '')[:100]
+            self.ok, self.last_error, self.last_model = True, None, data.get('model') or self.model
+            self.last_response = result
+            return result
+        except Exception as exc:
+            self.ok, self.last_error = False, str(exc)
+            self.last_response = str(exc)
+            return None
+        finally:
+            self.last_latency_s = time.time()-started
+            if self.tracer:
+                self.tracer.step('typesafe', self.model,input={'text':text},output=result,ok=self.ok,
+                                 error=self.last_error,model=self.model,latency_s=self.last_latency_s)
+
+
+def build_compact_world(world, safety):
+    obs = world.obstacles_view().get('obstacles') or {}
+    bins = obs.get('bins') or []
+    left = float(obs.get('left_open') or (bins[0] if bins else 0) or 0)
+    right = float(obs.get('right_open') or (bins[-1] if bins else 0) or 0)
+    return dict(motion_locked=not safety.allow_motion,estop=bool(safety.estop),blocked=bool(obs.get('blocked')),
+                front_m=round(float(obs['front_m']),2) if obs.get('front_m') is not None else None,
+                free_side='left' if left>right+.1 else ('right' if right>left+.1 else 'center'),
+                visible_objects=sorted(set(str(o['class']) for o in world.objects_view().values() if o.get('class')))[:8])
+
+DecisionClient = TypeSafeClient

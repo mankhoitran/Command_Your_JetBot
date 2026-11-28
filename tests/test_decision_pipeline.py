@@ -256,3 +256,37 @@ class TestNormalizerSpecEdges(unittest.TestCase):
     def test_unknown_clause_never_executes_partial_plan(self):
         self.assertFalse(analyze('đi thẳng rồi nếu có ghế rẽ trái')['offline_complete'])
         self.assertEqual(analyze('đi thẳng rồi nếu có ghế rẽ trái')['offline_steps'],[])
+
+class TestEventIsolation(TestSequencer):
+    def test_callback_does_not_wait_for_slow_tool(self):
+        import threading, time
+        from jetbot_core.events import EventType
+        entered, release, delivered = threading.Event(), threading.Event(), threading.Event()
+        original=self.tools.dispatch
+        def slow(name,args):
+            entered.set();release.wait(1.)
+            return original(name,args)
+        self.tools.dispatch=slow
+        self.seq.enqueue([{'act':'left'}])
+        worker=threading.Thread(target=self.seq._tick);worker.start()
+        self.assertTrue(entered.wait(1))
+        def emit():
+            self.bus.emit(EventType.EMERGENCY_STOP,'test',{})
+            delivered.set()
+        emitter=threading.Thread(target=emit);emitter.start()
+        try:
+            self.assertTrue(delivered.wait(.1),'EventBus callback blocked behind tool dispatch')
+            self.assertFalse(self.seq.is_running())
+        finally:
+            release.set();worker.join(1);emitter.join(1)
+    def test_scan_completion_id_must_match(self):
+        from jetbot_core.events import EventType
+        self.seq.enqueue([{'act':'scan'},{'act':'left'}]);self.seq._tick()
+        self.bus.emit(EventType.SCAN_COMPLETED,'test',{'step_id':'old-scan'})
+        self.seq._tick()
+        self.assertEqual(self.seq.snapshot()['active_step']['act'],'scan')
+    def test_macro_does_not_start_when_already_at_stop_distance(self):
+        self.world.update_obstacles(.3,[.3]*5,False,'center',1.,'test')
+        self.seq.enqueue([{'act':'forward_until_obstacle'}]);self.seq._tick()
+        self.assertEqual(self.calls,[])
+        self.assertEqual(self.tasks.state,'COMPLETED')

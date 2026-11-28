@@ -41,6 +41,8 @@ class ActionSequencer(object):
         self.tools, self.planner, self.tasks, self.safety = tools, planner, tasks, safety
         self.decision_client, self.tracer = decision_client, tracer
         self._lock = threading.RLock()
+        self._event_lock = threading.Lock()
+        self._estop_seen = threading.Event()
         self._wake, self._stop = threading.Event(), threading.Event()
         self._thread = None
         self._queue, self._active, self._events = [], None, []
@@ -52,13 +54,11 @@ class ActionSequencer(object):
 
     def _on_event(self, event):
         # Never dispatch tools or perform I/O on the emitting navigation/safety thread.
-        with self._lock:
-            if event.type == EventType.EMERGENCY_STOP:
-                self._generation += 1
-                self._queue, self._active = [], None
-                self.reason = 'estop'
-                if hasattr(self.tools, '_scan_cancel'):
-                    self.tools._scan_cancel.set()
+        if event.type == EventType.EMERGENCY_STOP:
+            self._estop_seen.set()
+            if hasattr(self.tools, '_scan_cancel'):
+                self.tools._scan_cancel.set()
+        with self._event_lock:
             self._events.append(event)
             self._events = self._events[-32:]
         self._wake.set()
@@ -82,7 +82,9 @@ class ActionSequencer(object):
         with self._lock:
             was_running = bool(self._active or self._queue)
             self._generation += 1
-            self._queue, self._active, self._events = [], None, []
+            self._queue, self._active = [], None
+            with self._event_lock:
+                self._events = []
             self.reason = reason
             if halt_planner:
                 if hasattr(self.tools, "cancel_scan"):
@@ -96,6 +98,10 @@ class ActionSequencer(object):
         steps = validate_steps(steps, int(self.cfg.get('sequencer', {}).get('max_steps', 6)))
         self.cancel('preempted')
         with self._lock:
+            if self.safety.estop:
+                self.reason = 'estop'
+                return
+            self._estop_seen.clear()
             self.goal_text, self.say, self.corr_id = goal_text, say, corr_id
             self.reason = None
             self._queue = steps
@@ -106,11 +112,15 @@ class ActionSequencer(object):
         self._wake.set()
 
     def is_running(self):
+        if self._estop_seen.is_set():
+            return False
         with self._lock:
             return bool(self._active or self._queue)
 
     def snapshot(self):
         with self._lock:
+            if self._estop_seen.is_set():
+                return dict(active_step=None, queued_steps=[], step_index=self._index, total_steps=self._total, reason='estop', say='Emergency stop is active.', state='IDLE')
             return dict(active_step=dict(self._active['step']) if self._active else None,
                         queued_steps=[dict(s) for s in self._queue], step_index=self._index,
                         total_steps=self._total, reason=self.reason, say=self.say,
@@ -145,10 +155,11 @@ class ActionSequencer(object):
     def _tick(self):
         retry = None
         with self._lock:
-            events, self._events = self._events, []
+            with self._event_lock:
+                events, self._events = self._events, []
             if not (self._active or self._queue):
                 return
-            if self.safety.estop:
+            if self.safety.estop or self._estop_seen.is_set():
                 self._finish('estop')
                 return
             if self._active is None:
@@ -159,7 +170,9 @@ class ActionSequencer(object):
                 now = time.monotonic()
                 d = step.get('duration', 4. if act == 'forward_until_obstacle' else (1. if act == 'forward' else .6))
                 timeout = d + float(self.cfg.get('sequencer', {}).get('step_grace_timeout_s', 1.5))
-                timeout = {'scan': float(self.cfg.get('sequencer', {}).get('scan_timeout_s', 6)), 'inspect':1., 'go_to':5., 'follow':5., 'search_object':5.5}.get(act, timeout)
+                timeout = {'scan': float(self.cfg.get('sequencer', {}).get('scan_timeout_s', 6)), 'inspect':1., 'go_to':5., 'follow':5., 'search_object':5.5, 'stop':.2}.get(act, timeout)
+                if act == 'forward_until_obstacle':
+                    timeout = d + 1.
                 self._active = dict(step=step, sid=sid, start=now, deadline=now+timeout, next_sweep=now, sweeps=0)
                 if act not in ('stop', 'status', 'none') and not self.safety.allow_motion:
                     self._finish('motion_locked')
@@ -175,6 +188,10 @@ class ActionSequencer(object):
                 else:
                     name = {'scan':'camera.scan_environment', 'inspect':'camera.inspect', 'go_to':'nav.go_to', 'follow':'nav.follow', 'stop':'motion.stop', 'forward_until_obstacle':'motion.forward'}.get(act)
                 if act == 'forward_until_obstacle':
+                    front = (self.world.obstacles_view().get('obstacles') or {}).get('front_m')
+                    if front is not None and front <= step.get('stop_m', .35):
+                        self.tasks.ensure_executing(action=act)
+                        self._finish(); return
                     args['duration'] = step.get('duration',4.)
                 if name:
                     from .telemetry import bind_corr_id, clear_corr_id
@@ -209,7 +226,7 @@ class ActionSequencer(object):
                 if act in TIMED:
                     done = done or (elapsed >= step.get('duration',1. if act=='forward' else .6) and self.planner.mode == 'idle')
                 elif act == 'scan':
-                    done = any(e.type == EventType.SCAN_COMPLETED for e in events) or (elapsed >= .3 and not self.tools._scanning)
+                    done = any(e.type == EventType.SCAN_COMPLETED and e.payload.get('step_id', a['sid']) == a['sid'] for e in events) or (elapsed >= .3 and not self.tools._scanning)
                 elif act == 'inspect': done = elapsed >= .45
                 elif act in ('go_to','follow'):
                     target = self.world.objects_view().get(self.planner.target) or {}
@@ -237,7 +254,7 @@ class ActionSequencer(object):
             generation, remaining = retry
             plan = self.decision_client.decide('Obstacle ahead; output up to two bypass steps only.', build_compact_world(self.world,self.safety), remaining)
             with self._lock:
-                if generation != self._generation: return
+                if generation != self._generation or self._estop_seen.is_set() or self.safety.estop: return
                 if plan and plan.get('kind') == 'action' and not plan.get('needs_confirm') and plan.get('steps'):
                     self._queue = plan['steps'][:2] + remaining
                     self._active = None

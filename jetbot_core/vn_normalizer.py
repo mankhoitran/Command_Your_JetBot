@@ -12,11 +12,11 @@ STOP = {'dừng', 'dừng lại', 'đứng lại', 'đứng im', 'đứng yên',
         'hủy lệnh', 'thôi dừng', 'stop', 'halt', 'freeze', 'estop', 'e-stop',
         'dont move', 'do not move', 'cancel'}
 PATTERNS = [
-    ('forward', r'(?:đi thẳng|tiến lên|tiến|đi|nhích|go forward|move forward|forward|go ahead)'),
+    ('forward', r'(?:đi thẳng|tiến lên|tiến|đi|nhích|go forward|move forward|drive forward|forward|go ahead)'),
     ('backward', r'(?:lùi lại|lùi|đi lùi|backward|back up|go back|reverse)'),
     ('left', r'(?:rẽ trái|quay trái|quay sang trái|rẽ sang trái|sang trái|turn left|left)'),
     ('right', r'(?:rẽ phải|quay phải|quay sang phải|rẽ sang phải|sang phải|turn right|right)'),
-    ('scan', r'(?:quét phòng|quét xung quanh|nhìn xung quanh|scan|scan the room|look around)'),
+    ('scan', r'(?:quét phòng|quét xung quanh|nhìn xung quanh|scan the room|scan|look around)'),
     ('explore', r'(?:khám phá|explore|wander)'),
     ('status', r'(?:trạng thái|báo cáo trạng thái|status|report)')]
 
@@ -37,7 +37,7 @@ def analyze_utterance(text):
     emergency = (len(clauses) == 1 and stop_text in STOP) or bool(re.match(r'^(?:đừng đi nữa|đừng chạy nữa|không đi nữa)\b', t))
     steps = []
     for clause in clauses:
-        c = re.sub(r'^(?:(?:à|ờ|ừ|hãy|làm ơn|giúp tôi|giùm tôi)\s+)+', '', clause)
+        c = re.sub(r'^(?:(?:à|ờ|ừ|hãy|làm ơn|giúp tôi|giùm tôi|nhé|nha)\s+)+', '', clause)
         c = re.sub(r'(?:\s+(?:đi|nhé|nha|giúp tôi|giùm tôi))+$', '', c)
         if c in STOP:
             steps.append({'act': 'stop'})
@@ -54,7 +54,7 @@ def analyze_utterance(text):
                     # Only accept the complete bounded grammar, never swallow conditions/objects.
                     if not rest or re.fullmatch(r'(?:\d+(?:\.\d+)?\s*(?:giây|s|độ)|nhẹ|một chút|tí xíu|nhiều|xa hơn|dài)', rest):
                         act = candidate
-                    break
+                        break
         if act is None:
             break
         step = {'act': act}

@@ -24,7 +24,6 @@ class TestVnNormalizer(unittest.TestCase):
         self.assertTrue(analyze(unicodedata.normalize('NFD','rẽ trái'))['offline_complete'])
     def test_clamp(self): self.assertEqual(analyze('đi 99 giây')['offline_steps'][0]['duration'], 4)
 
-if __name__ == '__main__': unittest.main()
 
 class TestPlannerCompletion(unittest.TestCase):
     def test_planner_emits_step_completed(self):
@@ -245,3 +244,15 @@ class TestMacroSafety(TestSequencer):
         self.bus.emit(EventType.NAVIGATION_RECOVERY_FAILED,'test',{})
         self.seq._tick()
         self.assertFalse(self.seq.is_running())
+
+
+class TestNormalizerSpecEdges(unittest.TestCase):
+    def test_longer_commands_are_not_shadowed(self):
+        for text, act in [('đi lùi','backward'),('scan the room','scan'),('nhé rẽ trái','left')]:
+            self.assertEqual(analyze(text)['offline_steps'][0]['act'],act)
+    def test_spec_angles_and_duration(self):
+        for text, expected in [('rẽ trái bốn mươi lăm độ',.35),('quay đầu',1.3),('nhích nhẹ',.4),('đi ba giây rưỡi',3.5)]:
+            self.assertEqual(analyze(text)['offline_steps'][0]['duration'],expected)
+    def test_unknown_clause_never_executes_partial_plan(self):
+        self.assertFalse(analyze('đi thẳng rồi nếu có ghế rẽ trái')['offline_complete'])
+        self.assertEqual(analyze('đi thẳng rồi nếu có ghế rẽ trái')['offline_steps'],[])

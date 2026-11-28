@@ -122,3 +122,48 @@ class TestSequencer(unittest.TestCase):
         self.seq._active['deadline']=0
         self.seq._tick()
         self.assertEqual(self.tasks.failure_reason,'step_timeout')
+
+class TestDecisionClient(unittest.TestCase):
+    def setUp(self):
+        import threading
+        from http.server import HTTPServer, BaseHTTPRequestHandler
+        from socketserver import ThreadingMixIn
+        import json, time
+        owner = self
+        self.fallback, self.slow, self.invalid, self.formats = False, False, False, []
+        class Server(ThreadingMixIn, HTTPServer): daemon_threads=True
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self,*a): pass
+            def do_POST(self):
+                body=json.loads(self.rfile.read(int(self.headers['Content-Length'])).decode())
+                fmt=body['response_format']['type']; owner.formats.append(fmt)
+                if owner.fallback and fmt=='json_schema':
+                    self.send_response(400); self.end_headers(); return
+                if owner.slow: time.sleep(.15)
+                result=dict(say='ok',kind='action',needs_confirm=False,steps=[{'act':a,'duration':99} for a in ['forward','left','backward']])
+                if owner.invalid: result['steps'][1]['act']='fly'
+                data=json.dumps({'choices':[{'message':{'content':json.dumps(result)}}]}).encode()
+                self.send_response(200); self.end_headers()
+                try: self.wfile.write(data)
+                except (BrokenPipeError,ConnectionResetError): pass
+        self.server=Server(('127.0.0.1',0),Handler)
+        self.thread=threading.Thread(target=self.server.serve_forever,kwargs={'poll_interval':.01})
+        self.thread.daemon=True; self.thread.start()
+        from jetbot_core.typesafe_client import TypeSafeClient
+        self.client=TypeSafeClient({'typesafe':{'enabled':True,'provider':'openai_compat','api_url':'http://127.0.0.1:%d/v1'%self.server.server_port,'timeout_s':.05}})
+    def tearDown(self):
+        self.server.shutdown(); self.server.server_close(); self.thread.join()
+    def test_multistep(self):
+        result=self.client.decide('test')
+        self.assertEqual(len(result['steps']),3)
+        self.assertEqual(result['steps'][0]['duration'],4.)
+    def test_schema_fallback(self):
+        self.fallback=True
+        self.assertIsNotNone(self.client.decide('test'))
+        self.assertEqual(self.formats,['json_schema','json_object'])
+    def test_timeout(self):
+        self.slow=True
+        self.assertIsNone(self.client.decide('test'))
+    def test_rejects_whole_invalid_plan(self):
+        self.invalid=True
+        self.assertIsNone(self.client.decide('test'))

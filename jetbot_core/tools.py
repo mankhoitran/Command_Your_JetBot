@@ -232,7 +232,7 @@ class ToolRouter(object):
             self._scanning = True
         finally:
             self._scan_lock.release()
-        thread = threading.Thread(target=self._scan_worker, name="scan")
+        thread = threading.Thread(target=self._scan_worker, args=(args.get("step_id"),), name="scan")
         thread.daemon = True
         thread.start()
         return {"ok": True, "started": True, "camera": "fixed" if not self.servo_enabled else "gimbal"}
@@ -242,7 +242,7 @@ class ToolRouter(object):
             self._scan_cancel.set()
             self.planner.halt()
 
-    def _scan_worker(self):
+    def _scan_worker(self, step_id=None):
         self.bus.emit(EventType.SCAN_REQUESTED, "camera", {"fixed": not self.servo_enabled})
         with self._scan_lock:
             if self._scan_cancel.is_set():
@@ -281,7 +281,7 @@ class ToolRouter(object):
                     self.planner.halt()
                 self._scanning = False
         if not self._scan_cancel.is_set():
-            self.bus.emit(EventType.SCAN_COMPLETED, "camera", {"objects": seen[:12], "fixed": not self.servo_enabled})
+            self.bus.emit(EventType.SCAN_COMPLETED, "camera", {"objects": seen[:12], "fixed": not self.servo_enabled, "step_id": step_id})
 
     def _scan_gimbal(self, seen):
         from .hardware.servo import LOOK_PRESETS

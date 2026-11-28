@@ -242,6 +242,10 @@ Self-correction 'A à không B' means discard A, execute ONLY B. The word không
 General questions: kind open_qa, steps []. State requests: kind status, steps [].
 Object nouns: ghế=chair, chai=bottle, người=person, bàn=table, cửa=door.
 For 'tìm X' use search_object with target X. If commanded go_to an invisible object, insert scan before go_to.
+For obstacle recovery requests only: world.free_side is the open escape side.
+If free_side is left or right, output backward(duration=0.5) then that side(duration=0.6).
+If free_side is center, output stop. Never turn toward the opposite side.
+Return ONLY the bypass steps; do not append remaining_steps, which the executor retains.
 Motion lock is enforced by executor; preserve the requested plan even when motion_locked=true.
 Use at most 6 steps. Action kind requires at least one step. Return JSON only.
 Examples:
@@ -298,8 +302,14 @@ tìm cái chai -> {"say":"Tìm chai","kind":"action","needs_confirm":false,"step
 def build_compact_world(world, safety):
     obs = world.obstacles_view().get('obstacles') or {}
     bins = obs.get('bins') or []
-    left = float(obs.get('left_open') or (bins[0] if bins else 0) or 0)
-    right = float(obs.get('right_open') or (bins[-1] if bins else 0) or 0)
+    if bins:
+        # Bins are occupancy (1 = blocked), exactly as LocalPlanner interprets them.
+        mid = len(bins) // 2
+        left = 1.0 - sum(bins[:mid]) / max(1, mid)
+        right = 1.0 - sum(bins[mid + 1:]) / max(1, len(bins) - mid - 1)
+    else:
+        left = float(obs.get('left_open') or 0)
+        right = float(obs.get('right_open') or 0)
     return dict(motion_locked=not safety.allow_motion,estop=bool(safety.estop),blocked=bool(obs.get('blocked')),
                 front_m=round(float(obs['front_m']),2) if obs.get('front_m') is not None else None,
                 free_side='left' if left>right+.1 else ('right' if right>left+.1 else 'center'),

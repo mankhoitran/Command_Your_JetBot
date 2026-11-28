@@ -164,7 +164,7 @@ ALLOWED_TOOLS = (
 class LLMClient(object):
     def __init__(self, cfg):
         llm = cfg.get("llm", {})
-        self.base_url = llm.get("base_url", "http://192.168.20.150:8008/v1").rstrip("/")
+        self.base_url = llm.get("base_url", "http://192.168.20.150:8443/v1").rstrip("/")
         self.model = llm.get("model", "gemma-4-E4B-it-Q4_K_M")
         self.timeout = float(llm.get("timeout_s", 25))
         self.max_tokens = int(llm.get("max_tokens", 400))

@@ -173,25 +173,25 @@ class ToolRouter(object):
 
     def _forward(self, args):
         d = self._duration(args, 1.0)
-        self.planner.set_mode("forward", duration_s=d)
+        self.planner.set_mode("forward", duration_s=d, step_id=args.get("step_id"))
         self._note("forward", progress=0.4)
         return {"ok": True, "duration": d}
 
     def _backward(self, args):
         d = self._duration(args, 0.6)
-        self.planner.set_mode("backup", duration_s=d)
+        self.planner.set_mode("backup", duration_s=d, step_id=args.get("step_id"))
         self._note("backup")
         return {"ok": True, "duration": d}
 
     def _left(self, args):
         d = self._duration(args, 0.5)
-        self.planner.set_mode("left", duration_s=d)
+        self.planner.set_mode("left", duration_s=d, step_id=args.get("step_id"))
         self._note("left")
         return {"ok": True, "duration": d}
 
     def _right(self, args):
         d = self._duration(args, 0.5)
-        self.planner.set_mode("right", duration_s=d)
+        self.planner.set_mode("right", duration_s=d, step_id=args.get("step_id"))
         self._note("right")
         return {"ok": True, "duration": d}
 
@@ -203,7 +203,7 @@ class ToolRouter(object):
 
     def _explore(self, args):
         d = self._duration(args, 3.0)
-        self.planner.set_mode("explore", duration_s=d)
+        self.planner.set_mode("explore", duration_s=d, step_id=args.get("step_id"))
         self._note("explore")
         return {"ok": True, "duration": d}
 
@@ -325,6 +325,9 @@ class ToolRouter(object):
             self._note("inspect")
             return {"ok": True, "target": target, "camera": "fixed", "body_yaw": True}
         return {"ok": True, "target": target, "camera": "fixed", "note": "no gimbal"}
+
+    def resolve_object(self, ref):
+        return self._resolve_object(ref)
 
     def _resolve_object(self, ref):
         """Map a user class/name or object id onto the best visible object id."""

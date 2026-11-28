@@ -25,3 +25,21 @@ class TestVnNormalizer(unittest.TestCase):
     def test_clamp(self): self.assertEqual(analyze('đi 99 giây')['offline_steps'][0]['duration'], 4)
 
 if __name__ == '__main__': unittest.main()
+
+class TestPlannerCompletion(unittest.TestCase):
+    def test_planner_emits_step_completed(self):
+        from jetbot_core.navigation import LocalPlanner
+        from jetbot_core.events import EventBus, EventType
+        from jetbot_core.world import WorldState
+        import time
+        bus = EventBus()
+        world = WorldState()
+        planner = LocalPlanner({}, world, None, bus)
+        events = []
+        bus.subscribe(EventType.STEP_COMPLETED, events.append)
+        planner.set_mode('left', .001, step_id='test')
+        time.sleep(.003)
+        planner._compute()
+        self.assertEqual(events[0].payload['step_id'], 'test')
+        planner._compute()
+        self.assertEqual(len(events), 1)

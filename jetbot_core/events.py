@@ -13,6 +13,9 @@ except ImportError:
 
 
 class EventType(object):
+    STEP_STARTED = "StepStarted"
+    STEP_COMPLETED = "StepCompleted"
+    SEQUENCE_PREEMPTED = "SequencePreempted"
     OBJECT_DETECTED = "ObjectDetected"
     OBJECT_UPDATED = "ObjectUpdated"
     OBJECT_LOST = "ObjectLost"

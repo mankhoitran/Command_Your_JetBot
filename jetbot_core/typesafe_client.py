@@ -218,7 +218,7 @@ class TypeSafeClient(object):
         prompt = ('You are the real-time Decision Router for a wheeled JetBot with fixed front camera. '
                   'Convert Vietnamese or English utterance and sensors to JSON say,kind,needs_confirm,steps. '
                   'kind: action,status,open_qa,none. Allowed acts: stop,forward,backward,left,right,explore,scan,go_to,follow,inspect,forward_until_obstacle,search_object,status,none. '
-                  'duration .2..4 seconds; stop_m .25..8 meters. Object actions require English target class. '
+                  'duration .2..4 seconds; stop_m .25..0.8 meters. Object actions require English target class. '
                   'Self-corrections: output ONLY final corrected intent. Never execute negated actions. '
                   'Preserve chronological order, at most 6 steps. If target invisible insert scan or search_object. '
                   'Vietnamese người=person,ghế=chair,bàn=table,cửa=door,chai=bottle. '

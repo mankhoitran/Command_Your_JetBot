@@ -57,6 +57,8 @@ class ActionSequencer(object):
                 self._generation += 1
                 self._queue, self._active = [], None
                 self.reason = 'estop'
+                if hasattr(self.tools, '_scan_cancel'):
+                    self.tools._scan_cancel.set()
             self._events.append(event)
             self._events = self._events[-32:]
         self._wake.set()
@@ -83,6 +85,8 @@ class ActionSequencer(object):
             self._queue, self._active, self._events = [], None, []
             self.reason = reason
             if halt_planner:
+                if hasattr(self.tools, "cancel_scan"):
+                    self.tools.cancel_scan()
                 self.planner.halt()
         if was_running:
             self.bus.emit(EventType.SEQUENCE_PREEMPTED, 'sequencer', {'reason': reason})
@@ -97,6 +101,8 @@ class ActionSequencer(object):
             self._queue = steps
             self._index, self._total, self._redecides = 0, len(steps), 0
             self.tasks.start(goal_text or 'sequence', goal=goal_text)
+            if not steps:
+                self.tasks.transition(COMPLETED, action='sequence', progress=1.)
         self._wake.set()
 
     def is_running(self):
@@ -111,6 +117,8 @@ class ActionSequencer(object):
                         state='REDECIDING' if self._active and self._active.get('redeciding') else ('RUNNING' if self._active or self._queue else 'IDLE'))
 
     def _finish(self, error=None):
+        if error and hasattr(self.tools,"cancel_scan"):
+            self.tools.cancel_scan()
         self.planner.halt()
         self._active = None
         if error:
@@ -149,7 +157,7 @@ class ActionSequencer(object):
                 self._index += 1
                 sid = uuid.uuid4().hex
                 now = time.monotonic()
-                d = step.get('duration', 1. if act == 'forward' else .6)
+                d = step.get('duration', 4. if act == 'forward_until_obstacle' else (1. if act == 'forward' else .6))
                 timeout = d + float(self.cfg.get('sequencer', {}).get('step_grace_timeout_s', 1.5))
                 timeout = {'scan': float(self.cfg.get('sequencer', {}).get('scan_timeout_s', 6)), 'inspect':1., 'go_to':5., 'follow':5., 'search_object':5.5}.get(act, timeout)
                 self._active = dict(step=step, sid=sid, start=now, deadline=now+timeout, next_sweep=now, sweeps=0)
@@ -157,6 +165,11 @@ class ActionSequencer(object):
                     self._finish('motion_locked')
                     return
                 args = dict(step, step_id=sid)
+                if act == 'inspect':
+                    resolved = self.tools.resolve_object(step['target'])
+                    if resolved is None:
+                        self._finish('unknown_target'); return
+                    args['target'] = resolved
                 if act in TIMED:
                     name = 'motion.' + act
                 else:

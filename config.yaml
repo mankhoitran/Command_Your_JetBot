@@ -93,6 +93,8 @@ navigation:
   recovery_s: 2.0
 
 llm:
+  enabled_for_control: false
+  enable_open_qa: true
   base_url: http://192.168.20.150:8443/v1
   model: gemma-4-E4B-it-Q4_K_M
   timeout_s: 30
@@ -109,10 +111,14 @@ whisper:
   timeout_s: 90
 
 typesafe:
+  provider: openai_compat
+  max_tokens: 160
+  temperature: 0.0
+  redecide_on_block: true
   enabled: true
-  api_url: https://openrouter.ai/api/alpha/decisions
-  model: "~typesafe/jev-latest"
-  timeout_s: 8
+  api_url: http://192.168.20.150:8777/v1
+  model: h2o-lightning-4b
+  timeout_s: 4.0
   api_key: ""          # set OPENROUTER_API_KEY in .env (gitignored)
 
 memory:
@@ -125,3 +131,11 @@ loops:
   navigation_hz: 10
   agent_hz: 4
   telemetry_hz: 2
+
+sequencer:
+  enabled: true
+  tick_hz: 10
+  max_steps: 6
+  step_grace_timeout_s: 1.5
+  scan_timeout_s: 6.0
+  max_redecide_per_task: 2

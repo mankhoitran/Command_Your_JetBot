@@ -129,8 +129,8 @@ CSI/nvargus (816×616 mode 3) / V4L2 /dev/video0 / synthetic
 
 | Vai trò | Model / Thuật toán | Cấu hình thực tế (`config.yaml` + code) | Vì sao chọn |
 |---|---|---|---|
-| **LLM reasoning** | `gemma-4-E4B-it-Q4_K_M` (remote llama.cpp, OpenAI-compatible) | `base_url: http://192.168.20.150:8008/v1`, `POST /chat/completions`, `max_tokens: 400`, `temp: 0.2`, `timeout: 30s`, `enable_thinking: false` (thinking làm tràn JSON), `response_format: {json_object}`, throttle 6s. Env: `JETBOT_LLM_URL`, `JETBOT_LLM_MODEL` | Nano 4GB không chạy LLM local; remote giữ Nano nhẹ, JSON plan `{say≤160c, reason, tools≤3, done/failed}` đủ cho planner |
-| **ASR Voice** | `whisper.cpp` (remote service) | `base_url: http://192.168.20.150:8003`, `POST /inference` (multipart audio), `timeout: 90s`, `GET /` health. Env: `JETBOT_WHISPER_URL` | Tách ASR khỏi reasoning: `mic → Whisper → text → Agent` |
+| **LLM reasoning** | `gemma-4-E4B-it-Q4_K_M` (remote llama.cpp, OpenAI-compatible) | `base_url: http://192.168.20.150:8443/v1`, `POST /chat/completions`, `max_tokens: 400`, `temp: 0.2`, `timeout: 30s`, `enable_thinking: false` (thinking làm tràn JSON), `response_format: {json_object}`, throttle 6s. Env: `JETBOT_LLM_URL`, `JETBOT_LLM_MODEL` | Nano 4GB không chạy LLM local; remote giữ Nano nhẹ, JSON plan `{say≤160c, reason, tools≤3, done/failed}` đủ cho planner |
+| **ASR Voice** | `whisper.cpp` **local** (process riêng, CPU Tiny Q5_1) | `base_url: http://127.0.0.1:8003`, `POST /inference` (multipart audio), `timeout: 90s`, `GET /` health. Env: `JETBOT_WHISPER_URL`. Host: `scripts/setup_whisper.sh` rồi `scripts/run_whisper.sh` | Tách ASR khỏi reasoning **và** khỏi safety loop: `mic → Whisper → text → Agent`. Treo ASR không được treo bánh |
 | **Depth** | **Không dùng model file.** `GeometricDepthEstimator` (`perception/depth.py`, `source: "geometric"`) | ROI nửa dưới 55% → Gray → Blur 5×5 → Canny(40,120); mỗi bin (5 bins): `occ = 0.45·darkness + 0.35·edge + 0.20·chroma` → map tuyến tính `occ 0→2.2m, 0.55→0.18m, 1→0.05m`; `blocked = front ≤ 0.18m` | TensorRT depth nặng + thiếu engine/PyTorch trên Nano; heuristic deterministic, nhẹ, đủ cho stop/slow ở 160×120 |
 | **Detection** | Mặc định `backend: "opencv"`: **Haar + Contour** (`perception/detect.py`) | `haar_cascade: /usr/share/opencv4/haarcascades/haarcascade_frontalface_default.xml` → `person conf 0.72`; `ContourDetector`: HSV sat/val + Canny + findContours, lọc `area ≥ 400 (min_object_area)`, tối đa 8 box, `conf ≤ 0.85`, class `object`; + `IoUTracker(iou 0.3, max_misses 8)` → `obj_01…` | Nhẹ, chạy CPU Nano; SSD/TensorRT chỉ khi `perception.ssd_engine` trỏ tới file engine tồn tại (hiện `""` → không dùng) |
 | **Decision gate** | `~typesafe/jev-latest` via OpenRouter Decisions API (`typesafe_client.py`) | `api_url: https://openrouter.ai/api/alpha/decisions`, `timeout: 8s`, key từ `OPENROUTER_API_KEY` (xem `.env`), fail-open → `None`; Agent chỉ dùng khi `conf ≥ 0.72` và `needs_confirm < 0.7`, questions `{intent: stop|forward|left|…|unknown, needs_confirm}` | Không phải "bộ não thứ 2": chỉ phân loại intent / cần xác nhận, giảm gọi LLM |
@@ -186,19 +186,22 @@ cd /home/jetbot/CYJ
 # 2. Key TypeSafe (không commit file thật)
 cp .env.example .env   # điền OPENROUTER_API_KEY=sk-or-v1-...
 
-# 3. Kiểm tra config (LLM/Whisper phải ở .150 trừ khi đổi có chủ đích)
+# 3. Whisper local (process riêng, không nằm trong run.py / safety loop)
+scripts/setup_whisper.sh          # clone v1.5.5 + build CPU server + tải tiny-q5_1 (~31MB)
+scripts/run_whisper.sh            # http://127.0.0.1:8003  (GET /  POST /inference)
+# 4. Kiểm tra config (LLM vẫn remote .150; Whisper local trừ khi JETBOT_WHISPER_URL)
 cat config.yaml
-# llm.base_url: http://192.168.20.150:8008/v1 (gemma-4-E4B-it-Q4_K_M)
-# whisper.base_url: http://192.168.20.150:8003
+# llm.base_url: http://192.168.20.150:8443/v1 (gemma-4-E4B-it-Q4_K_M)
+# whisper.base_url: http://127.0.0.1:8003
 # servo.enabled: false (giữ false tới khi gắn PCA9685 0x40)
 # robot.allow_motion: false (mặc định khóa bánh)
 
-# 4. Chạy (từ chối instance thứ 2 nếu 8080/8090 bận)
+# 5. Chạy runtime (từ chối instance thứ 2 nếu 8080/8090 bận)
 python3 run.py [--config config.yaml] [--host 0.0.0.0] [--port 8080] [--monitor-port 8090] [--log-level INFO]
 # Mở UNLOCK WHEELS trên console khi robot đã đặt đất. Hoặc boot mở sẵn:
 JETBOT_ALLOW_MOTION=1 python3 run.py
 
-# 5. Test (stdlib unittest, mock hardware, không chạy motor thật)
+# 6. Test (stdlib unittest, mock hardware, không chạy motor thật)
 python3 tests/test_core.py -v   # hoặc scripts/run_tests.sh
 ```
 
@@ -223,7 +226,9 @@ CYJ/
 │   ├── web.py / monitor.py / telemetry.py / trace.py / health.py / live.py
 │   ├── whisper_client.py / typesafe_client.py / config.py
 ├── web/static/ + web/monitor/  # console + dashboard
-├── data/ (amem.json, live_settings.json, ssl/) # memory + live prompt + cert tự gen
+├── data/ (amem.json, live_settings.json, ssl/, whisper-server.pid)
+├── scripts/setup_whisper.sh / run_whisper.sh / stop_whisper.sh
+├── .references/whisper.cpp # clone v1.5.5 (gitignored), CPU tiny-q5_1
 ├── docs/ (architecture, development, gap_analysis, observability, pipeline_audit, ...)
 ├── tests/test_core.py      # ~946 dòng unittest no-hardware
 └── jetbot_construct.md     # design prompt gốc

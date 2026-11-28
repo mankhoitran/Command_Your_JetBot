@@ -16,7 +16,7 @@ log = logging.getLogger("jetbot.whisper")
 class WhisperClient(object):
     def __init__(self, cfg):
         w = cfg.get("whisper", {})
-        self.base_url = w.get("base_url", "http://192.168.20.150:8003").rstrip("/")
+        self.base_url = w.get("base_url", "http://127.0.0.1:8003").rstrip("/")
         self.timeout = float(w.get("timeout_s", 45))
         self.ok = False
         self.last_error = None

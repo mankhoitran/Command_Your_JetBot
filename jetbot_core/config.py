@@ -78,7 +78,9 @@ DEFAULTS = {
         "recovery_s": 2.0,
     },
     "llm": {
-        "base_url": "http://192.168.20.150:8008/v1",
+        "enabled_for_control": False,
+        "enable_open_qa": True,
+        "base_url": "http://192.168.20.150:8443/v1",
         "model": "gemma-4-E4B-it-Q4_K_M",
         "timeout_s": 30,
         "max_tokens": 400,
@@ -87,14 +89,20 @@ DEFAULTS = {
         "enable_thinking": False,
     },
     "whisper": {
-        "base_url": "http://192.168.20.150:8003",
+        "base_url": "http://127.0.0.1:8003",
         "timeout_s": 90,
     },
+    "sequencer": {"enabled": True, "tick_hz": 10, "max_steps": 6,
+                  "step_grace_timeout_s": 1.5, "scan_timeout_s": 6., "max_redecide_per_task": 2},
     "typesafe": {
+        "provider": "openai_compat",
+        "max_tokens": 160,
+        "temperature": 0.,
+        "redecide_on_block": True,
         "enabled": True,
-        "api_url": "https://openrouter.ai/api/alpha/decisions",
-        "model": "~typesafe/jev-latest",
-        "timeout_s": 8,
+        "api_url": "http://127.0.0.1:8777/v1",
+        "model": "h2o-lightning-4b",
+        "timeout_s": 4.,
         "api_key": "",
     },
     "memory": {
@@ -111,6 +119,9 @@ DEFAULTS = {
 }
 
 _ENV_MAP = {
+    "JETBOT_DECISION_URL": ("typesafe", "api_url", str),
+    "JETBOT_DECISION_MODEL": ("typesafe", "model", str),
+    "JETBOT_DECISION_PROVIDER": ("typesafe", "provider", str),
     "JETBOT_WEB_PORT": ("web", "port", int),
     "JETBOT_WEB_HOST": ("web", "host", str),
     "JETBOT_MONITOR_PORT": ("monitor", "port", int),

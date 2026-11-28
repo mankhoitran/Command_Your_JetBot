@@ -95,7 +95,9 @@ def say_for_tool_results(results, default_say):
 
 class Agent(object):
     def __init__(self, cfg, world, bus, llm, tools, tasks, memory, typesafe, health,
-                 safety=None, planner=None, spatial=None):
+                 safety=None, planner=None, spatial=None, sequencer=None):
+        self.sequencer = sequencer
+        self._command_epoch = 0
         self.cfg = cfg
         self.world = world
         self.bus = bus
@@ -133,6 +135,7 @@ class Agent(object):
         bus.subscribe(EventType.EMERGENCY_STOP, self._on_estop)
         bus.subscribe(EventType.SCAN_COMPLETED, self._on_scan_done)
         bus.subscribe(EventType.OBJECT_DETECTED, self._on_object)
+        bus.subscribe(EventType.TASK_FAILED, self._on_task_failed)
 
     def start(self):
         if self._thread is not None:
@@ -191,6 +194,19 @@ class Agent(object):
         from .telemetry import get_corr_id, new_corr_id
         corr_id = get_corr_id() or new_corr_id()
         item = {"text": text, "source": source, "ts": time.time(), "corr_id": corr_id}
+        if getattr(self, "sequencer", None):
+            from .vn_normalizer import analyze_utterance
+            self._command_epoch += 1
+            item['epoch'] = self._command_epoch
+            self.sequencer.cancel('barge_in')
+            if analyze_utterance(text)['is_emergency_stop']:
+                with self._lock:
+                    self._pending = []
+                self.tools.dispatch('motion.stop', {})
+                self.tasks.start(text[:80], goal=text)
+                self.tasks.transition(COMPLETED, action='stop', progress=1.)
+                self.last_say = 'Đã dừng.'
+                return item
         with self._lock:
             self._pending.append(item)
         self.bus.emit(EventType.USER_COMMAND, source, {"text": text, "corr_id": corr_id},
@@ -206,6 +222,8 @@ class Agent(object):
         pass
 
     def _on_estop(self, event):
+        if getattr(self, "sequencer", None):
+            self._command_epoch += 1
         with self._lock:
             self._pending = []
             self._abort = True
@@ -230,6 +248,8 @@ class Agent(object):
                 pass
 
     def _on_recovery_failed(self, event):
+        if getattr(self, "sequencer", None):
+            return
         if not self._named_task():
             return
         try:
@@ -255,6 +275,10 @@ class Agent(object):
                 self.tasks.transition(OBSERVING, action="scan_done", progress=0.3)
             except ValueError:
                 pass
+
+    def _on_task_failed(self, event):
+        if getattr(self, 'sequencer', None) and self.sequencer.reason:
+            self.last_say = self.sequencer.say
 
     def _on_object(self, event):
         if self.spatial is None:
@@ -312,6 +336,9 @@ class Agent(object):
             if self._aborted():
                 self.last_say = "emergency stop"
                 status = "estop"
+                return
+            if getattr(self, "sequencer", None):
+                self._handle_pipeline(item, corr_id)
                 return
             if self.tasks.state in (IDLE, COMPLETED, FAILED, CANCELLED):
                 self.tasks.start(text[:80], goal=text)
@@ -454,6 +481,90 @@ class Agent(object):
                 tracer.end_run(status=status, say=self.last_say, error=err)
             clear_corr_id()
 
+    def _handle_pipeline(self, item, corr_id):
+        from .vn_normalizer import analyze_utterance
+        from .typesafe_client import build_compact_world
+        text = item['text']
+        epoch = item.get('epoch', self._command_epoch)
+        def current():
+            return epoch == self._command_epoch and not self._aborted()
+        if not current(): return
+        analysis = analyze_utterance(text)
+        if analysis['is_emergency_stop']:
+            self.sequencer.cancel('voice_stop')
+            self.tools.dispatch('motion.stop', {})
+            self.tasks.start(text[:80], goal=text)
+            self.tasks.transition(COMPLETED, action='stop', progress=1.)
+            self.last_say = 'Đã dừng.'
+            return
+        def enqueue(steps, say=''):
+            if not current(): return
+            self.last_say = say or 'Đang thực hiện.'
+            self.last_plan = dict(steps=steps, say=self.last_say)
+            self.sequencer.enqueue(steps, say=self.last_say, goal_text=text, corr_id=corr_id)
+            self._record('decision', None, self.last_say, steps)
+        # Explicit monitor keywords retain priority; negations never reach substring matching.
+        if self.keyword_map and not analysis['has_negation']:
+            hit = self._keyword_intent(text)
+            if hit:
+                rows = self.intent_tools.get(hit[0], [])
+                steps = self._tools_to_steps(rows)
+                if steps is not None:
+                    enqueue(steps); return
+        if analysis['offline_complete'] and analysis['offline_steps'] == [{'act':'status'}]:
+            self.last_say = self.world.summary_for_llm()[:240]
+            self.tasks.start(text[:80], goal=text)
+            self.tasks.transition(COMPLETED, action='status', progress=1.)
+            return
+        if item.get('source') != 'nav' and analysis['offline_complete']:
+            enqueue(analysis['offline_steps']); return
+        plan = self.typesafe.decide(text, build_compact_world(self.world, self.safety)) if self.typesafe else None
+        if not current(): return
+        open_qa = plan and plan.get('kind') == 'open_qa'
+        if plan:
+            self.last_say = plan.get('say') or ''
+            if plan.get('needs_confirm'):
+                self.tasks.start(text[:80], goal=text)
+                self.tasks.note_action('waiting_confirmation')
+                self.last_say = self.last_say or 'Vui lòng xác nhận lệnh.'
+                return
+            if plan.get('kind') == 'action':
+                enqueue(plan.get('steps') or [], self.last_say); return
+            if plan.get('kind') in ('none','status'):
+                if plan['kind'] == 'status': self.last_say = self.world.summary_for_llm()[:240]
+                self.tasks.start(text[:80], goal=text)
+                self.tasks.transition(COMPLETED, action=plan['kind'], progress=1.)
+                return
+        llm_cfg = self.cfg.get('llm', {})
+        if (open_qa and llm_cfg.get('enable_open_qa',True)) or (not plan and llm_cfg.get('enabled_for_control',False)):
+            result, error = self.llm.plan(text, self.world.summary_for_llm(), self.memory.summary_for_llm(text))
+            if not current(): return
+            if result:
+                self.last_say = result.get('say') or ''
+                if not open_qa:
+                    steps = self._tools_to_steps([(t.get('name'),t.get('args') or {}) for t in result.get('tools') or []])
+                    if steps:
+                        enqueue(steps,self.last_say); return
+                self.tasks.start(text[:80],goal=text)
+                self.tasks.transition(COMPLETED,action='answer',progress=1.)
+                return
+        if analysis['offline_complete'] and not analysis['has_negation']:
+            enqueue(analysis['offline_steps']); return
+        self.sequencer.cancel('decision_unavailable')
+        self.last_say = 'Decision service unavailable; holding position.' if not open_qa else 'Dịch vụ hỏi đáp hiện không khả dụng.'
+        self.tasks.start(text[:80],goal=text)
+        self.tasks.transition(FAILED,failure='decision_unavailable')
+
+    @staticmethod
+    def _tools_to_steps(rows):
+        mapping = {'camera.scan_environment':'scan','camera.inspect':'inspect','nav.go_to':'go_to','nav.follow':'follow'}
+        steps = []
+        for name,args in rows:
+            act = name[7:] if name and name.startswith('motion.') else mapping.get(name)
+            if act is None: return None
+            steps.append(dict(args, act=act))
+        return steps
+
     def _keyword_intent(self, text):
         mapping = getattr(self, "keyword_map", None) or [
             (("stop", "halt", "freeze", "estop", "e-stop", "dont move", "do not move"), "stop"),
@@ -533,7 +644,7 @@ class Agent(object):
 
     def snapshot(self):
         return {
-            "say": self.last_say,
+            "say": (self.sequencer.snapshot().get("say") if self.sequencer and self.sequencer.reason == "motion_locked" else self.last_say),
             "busy": self._busy,
             "pending": len(self._pending),
             "last_plan": self.last_plan,

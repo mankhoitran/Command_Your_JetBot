@@ -35,6 +35,7 @@ class ToolRouter(object):
         self.bus = bus
         self._scan_lock = threading.Lock()
         self._scanning = False
+        self._scan_cancel = threading.Event()
         self.last_say = ""
         self.servo_enabled = bool(getattr(servo, "enabled", False))
         self.tracer = None
@@ -173,25 +174,25 @@ class ToolRouter(object):
 
     def _forward(self, args):
         d = self._duration(args, 1.0)
-        self.planner.set_mode("forward", duration_s=d)
+        self.planner.set_mode("forward", duration_s=d, step_id=args.get("step_id"))
         self._note("forward", progress=0.4)
         return {"ok": True, "duration": d}
 
     def _backward(self, args):
         d = self._duration(args, 0.6)
-        self.planner.set_mode("backup", duration_s=d)
+        self.planner.set_mode("backup", duration_s=d, step_id=args.get("step_id"))
         self._note("backup")
         return {"ok": True, "duration": d}
 
     def _left(self, args):
         d = self._duration(args, 0.5)
-        self.planner.set_mode("left", duration_s=d)
+        self.planner.set_mode("left", duration_s=d, step_id=args.get("step_id"))
         self._note("left")
         return {"ok": True, "duration": d}
 
     def _right(self, args):
         d = self._duration(args, 0.5)
-        self.planner.set_mode("right", duration_s=d)
+        self.planner.set_mode("right", duration_s=d, step_id=args.get("step_id"))
         self._note("right")
         return {"ok": True, "duration": d}
 
@@ -203,7 +204,7 @@ class ToolRouter(object):
 
     def _explore(self, args):
         d = self._duration(args, 3.0)
-        self.planner.set_mode("explore", duration_s=d)
+        self.planner.set_mode("explore", duration_s=d, step_id=args.get("step_id"))
         self._note("explore")
         return {"ok": True, "duration": d}
 
@@ -227,17 +228,27 @@ class ToolRouter(object):
         try:
             if self._scanning:
                 return {"ok": False, "error": "scan already running"}
+            self._scan_cancel.clear()
             self._scanning = True
         finally:
             self._scan_lock.release()
-        thread = threading.Thread(target=self._scan_worker, name="scan")
+        thread = threading.Thread(target=self._scan_worker, args=(args.get("step_id"),), name="scan")
         thread.daemon = True
         thread.start()
         return {"ok": True, "started": True, "camera": "fixed" if not self.servo_enabled else "gimbal"}
 
-    def _scan_worker(self):
+    def cancel_scan(self):
+        with self._scan_lock:
+            self._scan_cancel.set()
+            self.planner.halt()
+
+    def _scan_worker(self, step_id=None):
         self.bus.emit(EventType.SCAN_REQUESTED, "camera", {"fixed": not self.servo_enabled})
-        self.planner.halt()
+        with self._scan_lock:
+            if self._scan_cancel.is_set():
+                self._scanning = False
+                return
+            self.planner.halt()
         seen = []
         try:
             if self.world.snapshot()["robot"]["estop"]:
@@ -254,6 +265,8 @@ class ToolRouter(object):
             else:
                 time.sleep(0.4)
                 self._collect_seen(seen)
+            if self._scan_cancel.is_set():
+                return
             self.world.update_robot(camera_pan=0.0, camera_tilt=0.0)
             content = "Room scan: %s" % (", ".join(seen[:12]) if seen else "no distinct objects")
             self.memory.add_note(
@@ -261,38 +274,49 @@ class ToolRouter(object):
                 context="fixed camera survey" if not self.servo_enabled else "gimbal scan",
                 source="scan", confidence=0.55,
             )
-            self.bus.emit(EventType.SCAN_COMPLETED, "camera", {"objects": seen[:12], "fixed": not self.servo_enabled})
+
         finally:
-            self.planner.halt()
-            self._scanning = False
+            with self._scan_lock:
+                if not self._scan_cancel.is_set():
+                    self.planner.halt()
+                self._scanning = False
+        if not self._scan_cancel.is_set():
+            self.bus.emit(EventType.SCAN_COMPLETED, "camera", {"objects": seen[:12], "fixed": not self.servo_enabled, "step_id": step_id})
 
     def _scan_gimbal(self, seen):
         from .hardware.servo import LOOK_PRESETS
         poses = ("forward", "left", "left_up", "forward", "right", "right_up", "forward")
         dwells = (0.35, 0.45, 0.35, 0.25, 0.45, 0.35, 0.4)
         for pose, dwell in zip(poses, dwells):
-            if self.world.snapshot()["robot"]["estop"]:
+            if self._scan_cancel.is_set() or self.world.snapshot()["robot"]["estop"]:
                 break
             if pose in LOOK_PRESETS:
                 pan, tilt = self.servo.look_named(pose)
                 self.world.update_robot(camera_pan=pan, camera_tilt=tilt)
-            time.sleep(dwell)
+            if self._scan_cancel.wait(dwell):
+                return
             self._collect_seen(seen)
         self.servo.look_named("forward")
 
     def _scan_body(self, seen):
         for mode, dwell in SCAN_BODY_STEPS:
-            if self.world.snapshot()["robot"]["estop"]:
+            if self._scan_cancel.is_set() or self.world.snapshot()["robot"]["estop"]:
                 break
             if self.planner.in_recovery() and mode in ("left", "right"):
                 self.planner.halt()
                 time.sleep(dwell)
                 self._collect_seen(seen)
                 continue
-            self.planner.set_mode(mode, duration_s=dwell)
-            time.sleep(dwell)
+            with self._scan_lock:
+                if self._scan_cancel.is_set():
+                    return
+                self.planner.set_mode(mode, duration_s=dwell)
+            if self._scan_cancel.wait(dwell):
+                return
             self._collect_seen(seen)
-        self.planner.halt()
+        with self._scan_lock:
+            if not self._scan_cancel.is_set():
+                self.planner.halt()
 
     def _collect_seen(self, seen):
         snap = self.world.snapshot()
@@ -325,6 +349,9 @@ class ToolRouter(object):
             self._note("inspect")
             return {"ok": True, "target": target, "camera": "fixed", "body_yaw": True}
         return {"ok": True, "target": target, "camera": "fixed", "note": "no gimbal"}
+
+    def resolve_object(self, ref):
+        return self._resolve_object(ref)
 
     def _resolve_object(self, ref):
         """Map a user class/name or object id onto the best visible object id."""

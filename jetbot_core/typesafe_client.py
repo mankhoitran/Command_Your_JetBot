@@ -10,6 +10,7 @@ from __future__ import print_function
 import json
 import logging
 import os
+import re
 import time
 
 try:
@@ -58,7 +59,7 @@ class TypeSafeClient(object):
         ts = cfg.get("typesafe", {})
         self.provider = ts.get("provider", "openai_compat")
         self.max_tokens = int(ts.get("max_tokens",160))
-        self.api_url = ts.get("api_url") or ("http://192.168.20.150:8777/v1" if self.provider == "openai_compat" else DEFAULT_API_URL)
+        self.api_url = ts.get("api_url") or ("http://127.0.0.1:8777/v1" if self.provider == "openai_compat" else DEFAULT_API_URL)
         self.model = ts.get("model") or ("h2o-lightning-4b" if self.provider == "openai_compat" else DEFAULT_MODEL)
         self.timeout = float(ts.get("timeout_s", 8))
         self.api_key = (
@@ -208,6 +209,18 @@ class TypeSafeClient(object):
             return dict(say='',kind='status' if intent['intent']=='status' else 'action',
                         needs_confirm=intent.get('needs_confirm',0)>=.7,steps=[{'act':intent['intent']}])
         from .sequencer import validate_steps
+        from .vn_normalizer import analyze_utterance
+        # Explicit correction markers discard the earlier clause before model inference.
+        # Still require a valid Decision response; a mismatched response fails closed.
+        parts = re.split(r'\bà\s+không\b', text, flags=re.IGNORECASE)
+        routed_text = parts[-1].strip() if len(parts) > 1 else text
+        expected = analyze_utterance(routed_text)
+        prohibited = None
+        if len(parts) == 1 and re.match(r'^\s*(?:đừng|chớ|không)\s+', text, re.IGNORECASE):
+            unnegated = re.sub(r'^\s*(?:đừng|chớ|không)\s+', '', text, flags=re.IGNORECASE)
+            blocked = analyze_utterance(unnegated)
+            if blocked['offline_complete']:
+                prohibited = set(step['act'] for step in blocked['offline_steps'])
         schema = {'type':'object','additionalProperties':False,
                   'required':['say','kind','needs_confirm','steps'],
                   'properties':{'say':{'type':'string'},'kind':{'type':'string','enum':['action','status','open_qa','none']},
@@ -215,20 +228,33 @@ class TypeSafeClient(object):
                   'type':'object','additionalProperties':False,'required':['act'],'properties':{
                   'act':{'type':'string','enum':['stop','forward','backward','left','right','explore','scan','go_to','follow','inspect','forward_until_obstacle','search_object','status','none']},
                   'duration':{'type':'number'},'target':{'type':'string'},'stop_m':{'type':'number'}}}}}}
-        prompt = ('You are the real-time Decision Router for a wheeled JetBot with fixed front camera. '
-                  'Convert Vietnamese or English utterance and sensors to JSON say,kind,needs_confirm,steps. '
-                  'kind: action,status,open_qa,none. Allowed acts: stop,forward,backward,left,right,explore,scan,go_to,follow,inspect,forward_until_obstacle,search_object,status,none. '
-                  'duration .2..4 seconds; stop_m .25..0.8 meters. Object actions require English target class. '
-                  'Self-corrections: output ONLY final corrected intent. Never execute negated actions. '
-                  'Preserve chronological order, at most 6 steps. Action commands MUST have nonempty steps. '
-                  'Example: rẽ trái => {"say":"Rẽ trái","kind":"action","needs_confirm":false,"steps":[{"act":"left","duration":0.6}]}. '
-                  'If target invisible insert scan or search_object. '
-                  'Vietnamese người=person,ghế=chair,bàn=table,cửa=door,chai=bottle. '
-                  'General questions use kind open_qa and empty steps. Reply ONLY valid JSON; say same language under 100 chars.')
+        prompt = """You are the Decision Router for a wheeled JetBot with fixed front camera.
+Translate Vietnamese/English commands faithfully into JSON. Do not invent actions.
+Output fields: say (same language, short), kind (action/status/open_qa/none), needs_confirm (boolean), steps (ordered list).
+Actions and required arguments:
+stop, scan, status, none: no arguments.
+forward, backward, left, right, explore: duration in seconds, 0.2..4.
+go_to, follow, inspect, search_object: target in English (person/chair/bottle/cup/dog/door/table).
+forward_until_obstacle: duration 1..4, stop_m 0.25..0.8; ONLY when user explicitly says until an obstacle.
+Preserve explicit durations: hai giây=2, một giây rưỡi=1.5. Default forward=1, left/right/backward=0.6.
+Negated actions MUST NOT execute. A pure prohibition has kind none and steps [].
+Self-correction 'A à không B' means discard A, execute ONLY B. The word không in this correction does NOT negate B.
+General questions: kind open_qa, steps []. State requests: kind status, steps [].
+Object nouns: ghế=chair, chai=bottle, người=person, bàn=table, cửa=door.
+For 'tìm X' use search_object with target X. If commanded go_to an invisible object, insert scan before go_to.
+Motion lock is enforced by executor; preserve the requested plan even when motion_locked=true.
+Use at most 6 steps. Action kind requires at least one step. Return JSON only.
+Examples:
+đừng rẽ trái -> {"say":"Đã hủy","kind":"none","needs_confirm":false,"steps":[]}
+đi thẳng à không rẽ phải đi -> {"say":"Rẽ phải","kind":"action","needs_confirm":false,"steps":[{"act":"right","duration":0.6}]}
+đi thẳng 2 giây rồi rẽ trái -> {"say":"Tiến rồi rẽ trái","kind":"action","needs_confirm":false,"steps":[{"act":"forward","duration":2},{"act":"left","duration":0.6}]}
+quét phòng rồi đi tới ghế -> {"say":"Quét rồi tới ghế","kind":"action","needs_confirm":false,"steps":[{"act":"scan"},{"act":"go_to","target":"chair"}]}
+tìm cái chai -> {"say":"Tìm chai","kind":"action","needs_confirm":false,"steps":[{"act":"search_object","target":"bottle"}]}
+"""
         body = dict(model=self.model,temperature=0.,max_tokens=self.max_tokens,
                     chat_template_kwargs={"enable_thinking": False},
                     messages=[dict(role='system',content=prompt),dict(role='user',content=json.dumps(
-                    dict(utterance=text,world=world_compact or {},remaining_steps=remaining_steps or []),ensure_ascii=False))],
+                    dict(utterance=routed_text,world=world_compact or {},remaining_steps=remaining_steps or []),ensure_ascii=False))],
                     response_format=dict(type='json_schema',json_schema=dict(name='jetbot_decision',strict=True,schema=schema)))
         self.last_request = body
         started = time.time()
@@ -246,6 +272,10 @@ class TypeSafeClient(object):
             if result.get('kind') not in ('action','status','open_qa','none') or type(result.get('needs_confirm')) is not bool:
                 raise ValueError('invalid decision contract')
             result['steps'] = validate_steps(result.get('steps'))
+            if len(parts) > 1 and expected['offline_complete'] and result['steps'] != expected['offline_steps']:
+                raise ValueError('decision contradicts explicit self-correction')
+            if prohibited and any(step['act'] in prohibited for step in result['steps']):
+                raise ValueError('decision executes a prohibited action')
             if result['kind'] == 'action' and not result['steps']:
                 raise ValueError('action decision has no steps')
             if result['kind'] != 'action' and any(s['act'] not in ('none','status') for s in result['steps']):

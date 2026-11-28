@@ -100,7 +100,7 @@ DEFAULTS = {
         "temperature": 0.,
         "redecide_on_block": True,
         "enabled": True,
-        "api_url": "http://192.168.20.150:8777/v1",
+        "api_url": "http://127.0.0.1:8777/v1",
         "model": "h2o-lightning-4b",
         "timeout_s": 4.,
         "api_key": "",

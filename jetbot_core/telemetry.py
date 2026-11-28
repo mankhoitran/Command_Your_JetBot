@@ -460,6 +460,7 @@ class TelemetryHub(object):
             "typesafe": {
                 "name": getattr(ts, "model", None) if ts is not None else None,
                 "enabled": getattr(ts, "enabled", None) if ts is not None else None,
+                "latency_s": getattr(ts, "last_latency_s", None) if ts is not None else None,
                 "ok": getattr(ts, "ok", None) if ts is not None else None,
                 "error": getattr(ts, "last_error", None) if ts is not None else None,
             },
@@ -475,6 +476,7 @@ class TelemetryHub(object):
             "estop": estop,
             "allow_motion": allow,
             "dashboard": dashboard,
+            "sequencer": runtime.sequencer.snapshot() if getattr(runtime, "sequencer", None) else None,
             "pipeline": {"nodes": nodes, "edges": edges},
             "trace": trace,
             "agent": {

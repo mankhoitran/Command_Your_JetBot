@@ -43,3 +43,82 @@ class TestPlannerCompletion(unittest.TestCase):
         self.assertEqual(events[0].payload['step_id'], 'test')
         planner._compute()
         self.assertEqual(len(events), 1)
+
+class TestSequencer(unittest.TestCase):
+    def setUp(self):
+        import time
+        from jetbot_core.events import EventBus
+        from jetbot_core.world import WorldState
+        from jetbot_core.task import TaskManager
+        from jetbot_core.sequencer import ActionSequencer
+        from types import SimpleNamespace
+        self.bus, self.world = EventBus(), WorldState()
+        self.planner = SimpleNamespace(mode='idle', target=None)
+        self.planner.halt = lambda: setattr(self.planner,'mode','idle')
+        self.safety = SimpleNamespace(allow_motion=True, estop=False)
+        self.calls = []
+        def dispatch(name,args):
+            self.calls.append((name,dict(args),time.monotonic()))
+            self.planner.mode = name.split('.')[-1]
+            if name == 'nav.go_to':
+                self.assertEqual(self.tools.resolve_object(args['target']), 'chair_1')
+                self.planner.mode = 'follow'
+            return {'ok':True}
+        self.objects = {}
+        self.tools = SimpleNamespace(dispatch=dispatch, _scanning=True, resolve_object=lambda ref:self.objects.get(ref))
+        self.tasks = TaskManager(self.world,self.bus)
+        self.seq = ActionSequencer({},self.world,self.bus,self.tools,self.planner,self.tasks,self.safety)
+    def advance(self):
+        from jetbot_core.events import EventType
+        a = self.seq._active
+        self.planner.mode = 'idle'
+        self.bus.emit(EventType.STEP_COMPLETED,'test',{'step_id':a['sid']})
+        self.seq._tick()
+    def test_sequencer_no_overwrite(self):
+        import time
+        self.seq.enqueue([{'act':a,'duration':.25} for a in ['forward','left','backward']])
+        start = time.monotonic()
+        for i in range(3):
+            self.seq._tick()
+            self.seq._tick()
+            self.assertEqual(len(self.calls),i+1)
+            time.sleep(.25)
+            self.advance()
+        self.assertGreaterEqual(time.monotonic()-start,.7)
+        self.assertEqual(self.tasks.state,'COMPLETED')
+    def test_late_target_binding_after_scan(self):
+        from jetbot_core.events import EventType
+        self.seq.enqueue([{'act':'scan'},{'act':'go_to','target':'chair'}])
+        self.seq._tick()
+        self.assertEqual(len(self.calls),1)
+        self.objects['chair'] = 'chair_1'
+        self.bus.emit(EventType.SCAN_COMPLETED,'test',{})
+        self.seq._tick(); self.seq._tick()
+        self.assertEqual(self.planner.mode,'follow')
+    def test_barge_in_preemption(self):
+        self.seq.enqueue([{'act':'forward','duration':2},{'act':'left'}])
+        self.seq._tick()
+        self.seq.enqueue([{'act':'right'}]); self.seq._tick()
+        self.assertEqual([r[0] for r in self.calls],['motion.forward','motion.right'])
+    def test_motion_locked_aborts_remaining_queue(self):
+        self.safety.allow_motion=False
+        self.seq.enqueue([{'act':'forward'},{'act':'left'}]); self.seq._tick()
+        self.assertFalse(self.seq.is_running())
+        self.assertEqual(self.tasks.failure_reason,'motion_locked')
+        self.assertEqual(self.calls,[])
+    def test_estop_clears_queue_synchronously(self):
+        from jetbot_core.events import EventType
+        self.seq.enqueue([{'act':'left'},{'act':'right'}]); self.seq._tick()
+        self.bus.emit(EventType.EMERGENCY_STOP,'test',{})
+        self.assertFalse(self.seq.is_running())
+    def test_stale_completion_ignored(self):
+        from jetbot_core.events import EventType
+        self.seq.enqueue([{'act':'left'},{'act':'right'}]); self.seq._tick()
+        self.bus.emit(EventType.STEP_COMPLETED,'test',{'step_id':'stale'})
+        self.seq._tick()
+        self.assertEqual(len(self.calls),1)
+    def test_deadline_fails_closed(self):
+        self.seq.enqueue([{'act':'left'},{'act':'right'}]); self.seq._tick()
+        self.seq._active['deadline']=0
+        self.seq._tick()
+        self.assertEqual(self.tasks.failure_reason,'step_timeout')

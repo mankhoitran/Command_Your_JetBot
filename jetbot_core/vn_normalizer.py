@@ -32,7 +32,9 @@ def analyze_utterance(text):
     t = re.sub(r'(\d+) giây rưỡi', lambda m: str(int(m.group(1)) + .5) + ' giây', t)
     clauses = [c.strip() for c in re.split(r'\b(?:rồi mới|xong rồi|xong thì|sau đó|tiếp theo|kế tiếp|rồi|xong|and then|after that|then)\b', t) if c.strip()]
     neg = bool(re.search(r'\b(?:đừng|không|chớ|chưa|khỏi|bỏ|hủy|à mà thôi|not|never|dont)\b', t))
-    emergency = (len(clauses) == 1 and t in STOP) or bool(re.match(r'^(?:đừng đi nữa|đừng chạy nữa|không đi nữa)\b', t))
+    stop_text = re.sub(r'^(?:làm ơn|hãy)\s+', '', t)
+    stop_text = re.sub(r'(?:\s+(?:nhé|nha|đi))+$', '', stop_text)
+    emergency = (len(clauses) == 1 and stop_text in STOP) or bool(re.match(r'^(?:đừng đi nữa|đừng chạy nữa|không đi nữa)\b', t))
     steps = []
     for clause in clauses:
         c = re.sub(r'^(?:(?:à|ờ|ừ|hãy|làm ơn|giúp tôi|giùm tôi)\s+)+', '', clause)
@@ -59,7 +61,7 @@ def analyze_utterance(text):
         if act in ('forward', 'backward', 'left', 'right', 'explore'):
             d = re.search(r'(\d+(?:\.\d+)?)\s*(giây|s|độ)\b', c)
             if d:
-                duration = float(d.group(1)) * (.65 / 90 if d.group(2) == 'độ' else 1)
+                duration = ({45.: .35, 90.: .65, 180.: 1.30}.get(float(d.group(1)), float(d.group(1))*.65/90) if d.group(2) == 'độ' else float(d.group(1)))
             if duration is None:
                 duration = .4 if re.search(r'nhẹ|một chút|tí xíu', c) else (2.2 if re.search(r'nhiều|xa hơn|dài', c) else (1.0 if act == 'forward' else .6))
             step['duration'] = max(.2, min(4., duration))

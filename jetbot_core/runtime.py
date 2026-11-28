@@ -27,6 +27,7 @@ from .trace import TraceRecorder
 from .live import LiveSettings
 from .telemetry import LoopMeter, TelemetryHub, bind_corr_id, clear_corr_id, new_corr_id
 from .typesafe_client import TypeSafeClient
+from .sequencer import ActionSequencer
 from .whisper_client import WhisperClient
 from .world import WorldState
 
@@ -76,10 +77,13 @@ class JetBotRuntime(object):
             self.world, self.safety, self.planner, self.servo,
             self.memory, self.tasks, self.bus,
         )
+        self.sequencer = ActionSequencer(cfg, self.world, self.bus, self.tools, self.planner,
+                                         self.tasks, self.safety, self.typesafe)
         self.agent = Agent(
             cfg, self.world, self.bus, self.llm, self.tools,
             self.tasks, self.memory, self.typesafe, self.health,
             safety=self.safety, planner=self.planner, spatial=self.spatial,
+            sequencer=self.sequencer if cfg.get("sequencer", {}).get("enabled", True) else None,
         )
         self.tracer = TraceRecorder()
         self.agent.tracer = self.tracer
@@ -124,6 +128,7 @@ class JetBotRuntime(object):
         self.safety.start()
         self.perception.start()
         self.planner.start()
+        self.sequencer.start()
         self.agent.start()
         self._telem = threading.Thread(target=self._telemetry_loop, name="telemetry")
         self._telem.daemon = True
@@ -138,7 +143,7 @@ class JetBotRuntime(object):
             self.safety.emergency_stop(source="shutdown")
         except Exception:
             pass
-        for part in (self.agent, self.planner, self.perception, self.safety, self.camera):
+        for part in (self.agent, self.sequencer, self.planner, self.perception, self.safety, self.camera):
             try:
                 part.stop()
             except Exception:
@@ -191,6 +196,7 @@ class JetBotRuntime(object):
             "motors": mot,
             "servo": servo,
             "agent": self.agent.snapshot(),
+            "sequencer": self.sequencer.snapshot(),
             "memory": self.memory.snapshot(),
             "estop": self.safety.estop,
             "allow_motion": bool(self.safety.allow_motion),
@@ -221,6 +227,8 @@ class JetBotRuntime(object):
         if action in ("lock", "deny_motion", "motion_off"):
             return self.set_allow_motion(False, source="ui")
         if action == "stop":
+            self.agent._command_epoch += 1
+            self.sequencer.cancel("manual_override")
             self.planner.halt()
             self.safety.request(MotionCommand(0, 0, "ui-stop", 0.1))
             return {"ok": True, "action": "stop"}
@@ -238,6 +246,8 @@ class JetBotRuntime(object):
             "look_down": "camera.look_down",
         }
         if action in mapping:
+            self.agent._command_epoch += 1
+            self.sequencer.cancel("manual_override")
             return self.tools.dispatch(mapping[action], extra)
         return {"ok": False, "error": "unknown action %s" % action}
 
@@ -245,6 +255,8 @@ class JetBotRuntime(object):
         allowed = bool(allowed)
         self.cfg.setdefault("robot", {})["allow_motion"] = allowed
         if not allowed:
+            self.agent._command_epoch += 1
+            self.sequencer.cancel("manual_override")
             try:
                 self.planner.halt()
             except Exception:

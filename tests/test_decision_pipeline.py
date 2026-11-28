@@ -167,3 +167,81 @@ class TestDecisionClient(unittest.TestCase):
     def test_rejects_whole_invalid_plan(self):
         self.invalid=True
         self.assertIsNone(self.client.decide('test'))
+
+class TestPipelineIntegration(TestSequencer):
+    def setUp(self):
+        super(TestPipelineIntegration,self).setUp()
+        from jetbot_core.agent import Agent
+        from types import SimpleNamespace
+        self.network=[]
+        self.decision=SimpleNamespace(decide=lambda *args:self.network.append(args))
+        self.agent=Agent({},self.world,self.bus,None,self.tools,self.tasks,None,self.decision,None,
+                         safety=self.safety,planner=self.planner,sequencer=self.seq)
+    def test_offline_agent_no_network(self):
+        self.agent._handle({'text':'đi thẳng hai giây rồi rẽ trái','source':'web'})
+        self.assertEqual(self.network,[])
+        self.assertEqual(len(self.seq.snapshot()['queued_steps']),2)
+    def test_voice_stop_clears_immediately(self):
+        self.seq.enqueue([{'act':'left'},{'act':'right'}]);self.seq._tick()
+        self.agent.submit('khoan dừng lại')
+        self.assertFalse(self.seq.is_running())
+        self.assertEqual(self.agent._pending,[])
+        self.assertEqual(self.network,[])
+    def test_manual_stop_clears_sequence(self):
+        from jetbot_core.runtime import JetBotRuntime
+        from types import SimpleNamespace
+        self.safety.request=lambda *args:None
+        runtime=SimpleNamespace(agent=self.agent,sequencer=self.seq,planner=self.planner,safety=self.safety)
+        self.seq.enqueue([{'act':'left'},{'act':'right'}]);self.seq._tick()
+        JetBotRuntime._handle_manual(runtime,'stop',{})
+        self.assertFalse(self.seq.is_running())
+    def test_late_http_reply_after_stop_discarded(self):
+        def decide(*args):
+            self.agent.submit('dừng lại')
+            return {'kind':'action','steps':[{'act':'forward'}],'needs_confirm':False}
+        self.decision.decide=decide
+        self.agent._handle({'text':'tìm cái ghế','source':'web'})
+        self.assertFalse(self.seq.is_running())
+    def test_negation_does_not_reach_keyword(self):
+        self.agent.keyword_map=[(('rẽ trái',),'left')]
+        self.agent._handle({'text':'đừng rẽ trái','source':'web'})
+        self.assertEqual(len(self.network),1)
+        self.assertEqual(self.calls,[])
+    def test_locked_offline_agent(self):
+        self.safety.allow_motion=False
+        self.agent._handle({'text':'đi thẳng hai giây rồi rẽ trái','source':'web'})
+        self.seq._tick()
+        self.assertEqual(self.tasks.failure_reason,'motion_locked')
+
+class TestMacroSafety(TestSequencer):
+    def test_obstacle_macro_success(self):
+        self.world.update_obstacles(.3,[.3]*5,False,'center',1.,'test')
+        self.seq.enqueue([{'act':'forward_until_obstacle','stop_m':.35}])
+        self.seq._tick();self.seq._tick()
+        self.assertEqual(self.tasks.state,'COMPLETED')
+        self.assertEqual(self.planner.mode,'idle')
+    def test_search_binds_after_detection(self):
+        self.seq.enqueue([{'act':'search_object','target':'chair'},{'act':'go_to','target':'chair'}])
+        self.seq._tick();self.seq._tick()
+        self.objects['chair']='chair_1'
+        self.seq._tick();self.seq._tick()
+        self.assertEqual(self.planner.mode,'follow')
+    def test_redecision_retains_remaining_steps(self):
+        from types import SimpleNamespace
+        from jetbot_core.events import EventType
+        self.seq.decision_client=SimpleNamespace(enabled=True,decide=lambda *args:dict(kind='action',needs_confirm=False,steps=[{'act':'backward','duration':.5}]))
+        self.seq.enqueue([{'act':'forward'},{'act':'right'}]); self.seq._tick()
+        self.bus.emit(EventType.NAVIGATION_RECOVERY_FAILED,'test',{})
+        self.seq._tick()
+        self.assertEqual([s['act'] for s in self.seq.snapshot()['queued_steps']],['backward','right'])
+    def test_redecision_reply_after_cancel_discarded(self):
+        from types import SimpleNamespace
+        from jetbot_core.events import EventType
+        def decide(*args):
+            self.seq.cancel('manual_override')
+            return dict(kind='action',needs_confirm=False,steps=[{'act':'backward'}])
+        self.seq.decision_client=SimpleNamespace(enabled=True,decide=decide)
+        self.seq.enqueue([{'act':'forward'},{'act':'right'}]);self.seq._tick()
+        self.bus.emit(EventType.NAVIGATION_RECOVERY_FAILED,'test',{})
+        self.seq._tick()
+        self.assertFalse(self.seq.is_running())

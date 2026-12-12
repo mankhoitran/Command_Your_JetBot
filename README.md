@@ -202,7 +202,8 @@ python3 run.py [--config config.yaml] [--host 0.0.0.0] [--port 8080] [--monitor-
 JETBOT_ALLOW_MOTION=1 python3 run.py
 
 # 6. Test (stdlib unittest, mock hardware, không chạy motor thật)
-python3 tests/test_core.py -v   # hoặc scripts/run_tests.sh
+scripts/run_tests.sh           # chạy toàn bộ tests/test_*.py (unittest discover)
+python3 tests/test_core.py -v   # hoặc chạy riêng một file
 ```
 
 Env override (`config.py` + `.env`): `JETBOT_WEB_PORT/HOST`, `JETBOT_MONITOR_PORT`, `JETBOT_LLM_URL`, `JETBOT_LLM_MODEL`, `JETBOT_WHISPER_URL`, `OPENROUTER_API_KEY` / `TYPESAFE_API_KEY`, `JETBOT_SIMULATE`, `JETBOT_ALLOW_MOTION`.
@@ -227,10 +228,10 @@ CYJ/
 │   ├── whisper_client.py / typesafe_client.py / config.py
 ├── web/static/ + web/monitor/  # console + dashboard
 ├── data/ (amem.json, live_settings.json, ssl/, whisper-server.pid)
-├── scripts/setup_whisper.sh / run_whisper.sh / stop_whisper.sh
+├── scripts/setup_whisper.sh / run_whisper.sh / stop_whisper.sh / run_tests.sh
 ├── .references/whisper.cpp # clone v1.5.5 (gitignored), CPU tiny-q5_1
 ├── docs/ (architecture, development, gap_analysis, observability, pipeline_audit, ...)
-├── tests/test_core.py      # ~946 dòng unittest no-hardware
+├── tests/                  # unittest no-hardware: test_core, test_decision_pipeline, test_vn_normalizer
 └── jetbot_construct.md     # design prompt gốc
 ```
 

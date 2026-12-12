@@ -1,22 +1,73 @@
+<div align="center">
+
 # JetBot Cognitive Runtime (CYJ)
 
-Event-driven control stack cho **Jetson Nano 4GB**. Nguyên tắc cốt lõi:
+**Điều khiển JetBot bằng giọng nói tiếng Việt và thị giác máy tính trên Jetson Nano 4GB**
 
-> **LLM lập kế hoạch, không điều khiển PWM trực tiếp.**
+![Platform](https://img.shields.io/badge/platform-Jetson%20Nano%204GB-76b900)
+![Python](https://img.shields.io/badge/python-3.6-blue)
+![Version](https://img.shields.io/badge/version-v1.3-informational)
+![Tests](https://img.shields.io/badge/tests-unittest-success)
 
-Mọi lệnh vận động đều phải qua `Navigation → Safety → Hardware`. E-STOP hoạt động ngay cả khi mất LLM / mất mạng / crash Agent.
+</div>
+
+> **Nguyên tắc cốt lõi:** LLM lập kế hoạch, không bao giờ điều khiển PWM trực tiếp.
+> Mọi lệnh vận động đều đi qua `Navigation → Safety → Hardware`; E-STOP vẫn hoạt động khi mất LLM, mất mạng hoặc Agent crash.
+
+## Mục lục
+
+1. [Tổng quan](#1-tổng-quan)
+2. [Quick start](#2-quick-start)
+3. [Kiến trúc](#3-kiến-trúc-tổng-quan)
+4. [Pipeline](#4-flow-pipeline-3-vòng-thời-gian)
+5. [Models](#5-models-đã-sử-dụng)
+6. [Safety, Task, Events](#6-safety-boundary--task--events)
+7. [Web Console & Monitor](#7-web-console--pipeline-monitor)
+8. [Cài đặt chi tiết](#8-cài-môi-trường--chạy)
+9. [Cấu trúc repo](#9-layout-repo)
+10. [Lịch sử phiên bản](#10-lịch-sử-phiên-bản)
+
+## 1. Tổng quan
+
+Người dùng ra lệnh bằng tiếng Việt (câu ghép nhiều bước, có đơn vị vật lý như "đi thẳng 50 cm rồi quay trái 30 độ"). Hệ thống chuyển giọng nói thành văn bản, chuẩn hóa, kết hợp với trạng thái môi trường từ camera, rồi để mô hình ra quyết định sinh chuỗi tối đa 6 bước có cấu trúc. Các bước được thực thi tuần tự và luôn đi qua chốt an toàn 20 Hz.
+
+<p align="center">
+  <img src="docs/figures/pipeline_overview.png" alt="Tổng quan pipeline JetBot" width="100%">
+</p>
+
+<p align="center"><em>Hình 1. Hai nhánh đầu vào (giọng nói, camera) hội tụ tại mô hình ra quyết định; chuỗi bước được thực thi qua chốt an toàn 20 Hz. Nét đứt: tái quyết định khi bị chặn.</em></p>
+
+Bản **tương tác** (bấm vào từng khối để xem mô tả, công thức và số đo trên Jetson Nano):
+[`docs/figures/paper-overview.html`](docs/figures/paper-overview.html) — xem trực tuyến qua
+[htmlpreview](https://htmlpreview.github.io/?https://github.com/mankhoitran/Command_Your_JetBot/blob/master/docs/figures/paper-overview.html) hoặc tải về mở bằng trình duyệt.
+
+Số đo tiêu biểu (Jetson Nano 4GB, theo báo cáo):
+
+| Thành phần | Kết quả |
+|---|---|
+| YOLOv4-Tiny (TensorRT FP16) | 20.42 FPS · 48.97 ms (CPU OpenCV: 0.63 FPS, nhanh ≈ 32×) |
+| Hazard + la bàn thị giác | 3.90–6.26 ms / khung · 14.98 Hz |
+| Dừng khẩn cấp cục bộ | 1.46–2.66 ms |
+| h2o-lightning-4b (ra quyết định) | 0.69–1.30 s / lượt · 8/8 kịch bản |
+| ChunkFormer ASR (INT8, CPU) | ≈ 379 MiB RAM |
+
+> Một số thành phần của hình (YOLOv4-Tiny, hazard Lab, WorldState V4) được phát triển ở các nhánh `feat/*`; nhánh `master` (v1.3) dùng detector OpenCV và depth hình học như mô tả ở mục 5.
+
+## 2. Quick start
 
 ```bash
 cd /home/jetbot/CYJ
+cp .env.example .env        # điền OPENROUTER_API_KEY (không commit file thật)
 python3 run.py
-# Console:  https://<nano-ip>:8080   (HTTPS self-signed, accept warning)
-# Monitor:  https://<nano-ip>:8090   (Dashboard / Pipeline / Agent Trace)
-# Tìm IP: hostname -I  — luôn dùng https://, http:// sẽ bị reset
+# Console: https://<nano-ip>:8080   (HTTPS self-signed, chấp nhận cảnh báo)
+# Monitor: https://<nano-ip>:8090   (Dashboard / Pipeline / Agent Trace)
 ```
+
+Tìm IP bằng `hostname -I`. Luôn dùng `https://`; `http://` sẽ bị reset. Bánh xe khóa mặc định, bấm **UNLOCK WHEELS** khi robot đã đặt xuống đất.
 
 ---
 
-## 1. Kiến trúc tổng quan
+## 3. Kiến trúc tổng quan
 
 ```
               HUMAN / INPUT
@@ -60,7 +111,7 @@ Thứ tự ưu tiên dữ liệu (realtime luôn thắng memory cũ):
 SENSOR OBSERVATION > WORLD STATE > SPATIAL MAP > SEMANTIC MEMORY
 ```
 
-## 2. Flow pipeline (3 vòng thời gian)
+## 4. Flow pipeline (3 vòng thời gian)
 
 | Loop | Tần số | Việc làm | Không được làm |
 |---|---|---|---|
@@ -68,7 +119,7 @@ SENSOR OBSERVATION > WORLD STATE > SPATIAL MAP > SEMANTIC MEMORY
 | **MEDIUM — Perception + Nav** | **Nav 10 Hz**, Depth ~14 Hz (`0.07s`), Detect 5 Hz (`0.20s`), Camera capture 15 fps | Frame mới nhất → depth + detect/track → `WorldState` → `LocalPlanner` ra lệnh vi phân ngắn | Gọi LLM mỗi frame |
 | **SLOW — Cognition** | **Agent 4 Hz** + event-driven, LLM throttle **6 s** (`min_reason_interval_s`) | `submit(text)` → keyword → TypeSafe → LLM → `ToolRouter.dispatch` → Planner/Safety | PWM trực tiếp, tính geometry tay |
 
-### 2.1. Đường đi chi tiết một lệnh
+### 4.1. Đường đi chi tiết một lệnh
 
 ```
 1. INPUT
@@ -111,7 +162,7 @@ SENSOR OBSERVATION > WORLD STATE > SPATIAL MAP > SEMANTIC MEMORY
    Frame thô KHÔNG BAO GIỜ vào memory.
 ```
 
-### 2.2. Camera không bao giờ bị nghẽn inference
+### 4.2. Camera không bao giờ bị nghẽn inference
 
 ```
 CSI/nvargus (816×616 mode 3) / V4L2 /dev/video0 / synthetic
@@ -121,11 +172,11 @@ CSI/nvargus (816×616 mode 3) / V4L2 /dev/video0 / synthetic
                      ├ Depth heuristic   └ Detect + Track
 ```
 
-### 2.3. Active perception (camera bolted forward)
+### 4.3. Active perception (camera bolted forward)
 
 `servo.enabled: false` — không có gimbal. `look_left/right` = **xoay thân robot**, `look_up/down` = no-op. `camera.scan_environment` = survey 7 bước body-yaw (wheels locked) hoặc quay tại chỗ, rồi emit `SCAN_COMPLETED` → Agent `OBSERVING`.
 
-## 3. Models đã sử dụng
+## 5. Models đã sử dụng
 
 | Vai trò | Model / Thuật toán | Cấu hình thực tế (`config.yaml` + code) | Vì sao chọn |
 |---|---|---|---|
@@ -137,7 +188,7 @@ CSI/nvargus (816×616 mode 3) / V4L2 /dev/video0 / synthetic
 
 > Ghi chú bộ nhớ: `docs/development.md` — không thêm network thứ 2 khi đang chạy depth + detector; giữ inference 160×120; LLM `n_ctx = 2048` nên prompt chỉ là world summary (8 objects) + vài dòng memory, **không gửi ảnh**.
 
-## 4. Safety boundary + Task + Events
+## 6. Safety boundary + Task + Events
 
 Ngưỡng (`config.yaml:safety` + `navigation`):
 
@@ -164,7 +215,7 @@ Events (`events.py`, bus 250, history cho UI): `ObjectDetected/Updated/Lost`, `O
 
 Độ không chắc chắn: `KNOWN | PROBABLE | UNKNOWN | STALE | CONTRADICTED` (object prune sau 2.5s, drop 7.5s).
 
-## 5. Web Console + Pipeline Monitor
+## 7. Web Console + Pipeline Monitor
 
 | | Console (`web.py` + `web/static`) | Monitor (`monitor.py` + `web/monitor`) |
 |---|---|---|
@@ -173,7 +224,7 @@ Events (`events.py`, bus 250, history cho UI): `ObjectDetected/Updated/Lost`, `O
 | API chính | `GET /api/status /api/world /api/memory /api/health /api/task /api/events`, `GET /video`, `POST /api/command /api/manual /api/motion /api/estop /api/whisper /api/scan` | `GET /api/pipeline /api/dashboard /api/motor /api/trace /api/events /api/settings /api/status`, `GET /api/stream` (SSE 0.8s), `POST /api/settings /api/command` |
 | An toàn | UI không bypass Safety; STOP = `safety.emergency_stop()` local | Read-only, trừ sửa prompt/tools live và queue lệnh; không bao giờ gọi `set_speeds` / `emergency_stop` / `set_allow_motion` |
 
-## 6. Cài môi trường & chạy
+## 8. Cài môi trường & chạy
 
 **Hardware/OS (đã chốt trên máy này):** Jetson Nano 4GB, L4T R32.5.0 / JetPack 4.5, Ubuntu 18.04, **Python 3.6.9** (tránh `dataclasses`, `list[str]`; code không dùng f-string).
 
@@ -210,7 +261,7 @@ Env override (`config.py` + `.env`): `JETBOT_WEB_PORT/HOST`, `JETBOT_MONITOR_POR
 
 Debug nhanh: `GET /api/status` (world/health/agent/backend), `GET /api/events`, `GET /video` (MJPEG overlay), `:8090/api/pipeline` + `/api/motor` (requested/accepted/applied/rejected), stderr `--log-level DEBUG`. Camera synthetic = CSI bận (tắt notebook chiếm nvargus); motors simulated = I2C 0x60 trống (cấp nguồn MotorHAT rồi restart).
 
-## 7. Layout repo
+## 9. Layout repo
 
 ```
 CYJ/
@@ -230,16 +281,17 @@ CYJ/
 ├── data/ (amem.json, live_settings.json, ssl/, whisper-server.pid)
 ├── scripts/setup_whisper.sh / run_whisper.sh / stop_whisper.sh / run_tests.sh
 ├── .references/whisper.cpp # clone v1.5.5 (gitignored), CPU tiny-q5_1
-├── docs/ (architecture, development, gap_analysis, observability, pipeline_audit, ...)
+├── docs/ (development, decision-pipeline, gap_analysis, pipeline_audit, figures/, ...)
 ├── tests/                  # unittest no-hardware: test_core, test_decision_pipeline, test_vn_normalizer
 └── jetbot_construct.md     # design prompt gốc
 ```
 
-Chi tiết sâu hơn: `docs/architecture.md` (loops, safety, world vs memory), `docs/development.md` (chạy/test/debug), `docs/gap_analysis.md`, `docs/observability.md`, `docs/pipeline_audit.md`, `jetbot_construct.md` (spec gốc 38 mục).
+Tài liệu chi tiết: [`docs/development.md`](docs/development.md) (chạy/test/debug), [`docs/decision-pipeline.md`](docs/decision-pipeline.md), [`docs/pipeline-dry-run.md`](docs/pipeline-dry-run.md), [`docs/gap_analysis.md`](docs/gap_analysis.md), [`docs/pipeline_audit.md`](docs/pipeline_audit.md), [`jetbot_construct.md`](jetbot_construct.md) (spec gốc 38 mục).
 
 ---
 
-## 8. Lịch sử phiên bản
+## 10. Lịch sử phiên bản
+
 
 | Phiên bản | Nội dung | Issue |
 |---|---|---|

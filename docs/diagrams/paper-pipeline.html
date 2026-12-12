@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hình 1 · Pipeline hệ thống điều khiển JetBot bằng giọng nói tiếng Việt</title>
+<style>
+:root{
+  --ink:#111; --mut:#555; --line:#d6d9de; --bg:#f4f5f7; --paper:#fff; --acc:#1f4e9c;
+  --serif:"Times New Roman","Liberation Serif","Nimbus Roman",Georgia,serif;
+  --sans:Arial,"Liberation Sans","Helvetica Neue",Helvetica,sans-serif;
+  --mono:"Courier New","Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden}
+#app{display:grid;grid-template-rows:auto 1fr auto;height:100%}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:9px 16px;background:#fff;border-bottom:1px solid var(--line)}
+header h1{font:700 14px var(--sans);margin:0}
+header small{color:var(--mut);font-size:12px}
+.sp{flex:1}
+.btn{appearance:none;border:1px solid #b9bec7;background:#fff;color:#111;font:600 12px var(--sans);padding:5px 10px;border-radius:5px;cursor:pointer}
+.btn:hover{background:#eef1f6;border-color:#8791a1}
+.btn.pri{background:#1f4e9c;border-color:#1f4e9c;color:#fff}.btn.pri:hover{background:#173d7a}
+label.tg{display:flex;gap:6px;align-items:center;font-size:12px;color:#333;cursor:pointer;user-select:none}
+main{position:relative;min-height:0;display:flex}
+#stage{position:relative;flex:1;min-width:0;background:#fff;cursor:grab;touch-action:none;overflow:hidden;
+  background-image:linear-gradient(#f2f4f7 1px,transparent 1px),linear-gradient(90deg,#f2f4f7 1px,transparent 1px);background-size:24px 24px}
+#stage.drag{cursor:grabbing}
+svg#fig{position:absolute;inset:0;width:100%;height:100%;display:block}
+#panel{width:420px;max-width:48vw;border-left:1px solid var(--line);background:#fff;overflow:auto;transition:width .18s,opacity .18s}
+#panel.closed{width:0;opacity:0;border:0;pointer-events:none}
+#panel .in{padding:16px 20px 40px;font-family:var(--serif)}
+#panel h2{font:700 19px var(--serif);margin:0 0 2px}
+#panel .sub{color:#444;font-style:italic;font-size:14px;margin-bottom:10px}
+#panel .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px;font-family:var(--sans)}
+.chip{font:600 11px var(--sans);border:1px solid #bbb;border-radius:4px;padding:2px 7px;background:#fafafa;color:#222}
+.chip.P{background:#111;color:#fff;border-color:#111}
+.chip.E{border-color:#0e7c86;color:#0e7c86;background:#e6f6f7}
+#panel p{font-size:14.5px;line-height:1.55;margin:0 0 10px}
+#panel h3{font:700 11px var(--sans);letter-spacing:.8px;text-transform:uppercase;color:#666;margin:16px 0 6px;border-bottom:1px solid #e3e5e9;padding-bottom:3px}
+#panel ul{margin:0;padding-left:18px}
+#panel li{font-size:14px;line-height:1.5;margin:0 0 4px}
+#panel li.s::marker{color:#a05a00}
+#panel li .tagS{font:700 10px var(--sans);color:#8a5200;border:1px solid #d9b26b;background:#fff6e5;border-radius:3px;padding:0 4px;margin-right:5px;vertical-align:1px}
+.eq{margin:6px 0;padding:8px 12px;background:#f7f8fa;border-left:3px solid #1f4e9c;font:italic 15.5px/1.7 var(--serif);overflow-x:auto;white-space:nowrap}
+.eq .n{float:right;font-style:normal;color:#666;margin-left:18px}
+.eq i{font-style:italic}.eq .u{font-style:normal}
+.eqcap{font:12px var(--sans);color:#555;margin:-2px 0 8px}
+table.m{border-collapse:collapse;width:100%;font:13px var(--sans);margin:4px 0}
+table.m td{border-top:1px solid #e3e5e9;padding:4px 6px;vertical-align:top}
+table.m td:first-child{color:#444;width:46%}
+table.m td:last-child{font-weight:600}
+code{font:12.5px var(--mono);background:#f0f2f5;padding:1px 4px;border-radius:3px}
+.edgeb{display:block;width:100%;text-align:left;border:1px solid #d6d9de;background:#fafbfc;border-radius:5px;padding:6px 9px;margin-bottom:5px;font:12.5px/1.4 var(--sans);cursor:pointer;color:#222}
+.edgeb:hover{background:#eef2f8;border-color:#9db0cf}
+.edgeb b{font-weight:700}
+.x{float:right;margin:10px 12px 0 0;position:sticky;top:8px}
+footer{background:#fff;border-top:1px solid var(--line);padding:8px 18px;font:13px/1.45 var(--serif);color:#222}
+footer b{font-family:var(--sans);font-size:12.5px}
+#refs{font:12px/1.45 var(--serif);color:#444;margin-top:3px}
+#hint{position:absolute;left:12px;bottom:10px;font:11.5px var(--sans);color:#666;background:#fffffff0;border:1px solid var(--line);padding:5px 9px;border-radius:5px;pointer-events:none}
+/* svg text */
+svg text{font-family:Arial,"Liberation Sans",Helvetica,sans-serif}
+.node{cursor:pointer}
+.node.dim,.edge.dim,.elab.dim{opacity:.16}
+.node.sel .ring{display:block}
+.ring{display:none}
+.hit{fill:none;stroke:transparent;stroke-width:12;cursor:pointer}
+.edge path.ln{transition:stroke-width .1s}
+.edge:hover path.ln{stroke-width:2.6}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <h1>Hình 1 · Pipeline hệ thống điều khiển JetBot bằng giọng nói tiếng Việt</h1>
+  <small>Nguồn: báo cáo giữa kỳ CS532.R11 (<code>report.tex</code>) + spec V2/V3/V4 + báo cáo triển khai</small>
+  <div class="sp"></div>
+  <label class="tg"><input type="checkbox" id="onlyP"> chỉ phần nêu trong paper (P)</label>
+  <button class="btn" id="zin">＋</button><button class="btn" id="zout">－</button><button class="btn" id="fit">Vừa khung</button>
+  <button class="btn pri" id="expSvg">Tải SVG</button>
+  <button class="btn pri" id="expPng2">PNG 2×</button>
+  <button class="btn pri" id="expPng4">PNG 4×</button>
+</header>
+<main>
+  <div id="stage"><svg id="fig" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="hint">Kéo để di chuyển · cuộn / chụm để thu phóng · bấm vào khối hoặc đường nối để xem chi tiết · bấm E# để xem phần đánh giá liên quan</div>
+  </div>
+  <aside id="panel" class="closed"></aside>
+</main>
+<footer>
+  <b>Hình 1.</b> Pipeline hệ thống điều khiển robot JetBot đa phương thức xoay quanh mô hình ra quyết định. Hai nhánh đầu vào — âm thanh tiếng Việt (ChunkFormer INT8 trên CPU → tiền xử lý ngôn ngữ cục bộ) và ảnh RGB 15 FPS (YOLOv4-Tiny TensorRT FP16, đánh giá nguy hiểm đa tín hiệu, la bàn thị giác) — hội tụ tại mô hình ra quyết định <i>h2o-lightning-4b</i>. Chuỗi bước JSON được <i>ActionSequencer</i> thực thi từng bước một qua <i>ToolRouter → LocalPlanner → SafetyController</i> (20&nbsp;Hz); khi bị chặn, hệ thống tái quyết định né vật cản. Khối <b>P</b>: nêu trong paper; khối <b>S</b>: chỉ có trong spec/báo cáo triển khai. Nhãn <b>E1–E8</b> trỏ tới phần đánh giá (đáy hình).
+  <div id="refs"></div>
+</footer>
+</div>
+
+<script>
+"use strict";
+/* ==========================================================================
+   NGUỒN DỮ LIỆU (không suy diễn thêm):
+   [paper]  Docs/report/report.tex  (+ pipeline_overview.png = Hình 1 hiện có)
+   [spec]   Docs/CYJ_Decision_Pipeline_Spec.md (V2), CYJ_Kinematics_And_Hazard_Spec.md (V3),
+            CYJ_YOLOv4_WorldState_V4_Spec.md (V4)
+   [report] Docs/CYJ_*_Implementation_Report.md, CYJ_YOLOv4_Tiny_Host_Test_Report.md
+   ========================================================================== */
+
+const REFS = {
+  1:"K. Le, T. V. Ho, D. Tran, D. T. Chau, “ChunkFormer: Masked Chunking Conformer for Long-Form Speech Transcription,” ICASSP 2025, arXiv:2502.14673.",
+  2:"A. Bochkovskiy, C.-Y. Wang, H.-Y. M. Liao, “YOLOv4: Optimal Speed and Accuracy of Object Detection,” arXiv:2004.10934, 2020.",
+  3:"C.-Y. Wang, A. Bochkovskiy, H.-Y. M. Liao, “Scaled-YOLOv4: Scaling Cross Stage Partial Network,” CVPR 2021, pp. 13029–13038.",
+  4:"C. D. Kuglin, D. C. Hines, “The Phase Correlation Image Alignment Method,” Proc. IEEE Int. Conf. Cybernetics and Society, 1975, pp. 163–165.",
+  5:"P. Singer et al., “H2O-Danube-1.8B Technical Report,” arXiv:2401.16818, 2024."
+};
+
+/* kiểu khối (phân biệt dữ liệu / tiền xử lý / mô hình / mô-đun / trạng thái / điều phối / an toàn / phần cứng / đánh giá) */
+const TYPES = {
+  data:{n:"Dữ liệu / tín hiệu",       fill:"#eef1f6", stroke:"#4b5870"},
+  prep:{n:"Tiền xử lý",               fill:"#fff8dc", stroke:"#8a6d00"},
+  model:{n:"Mô hình học sâu",         fill:"#e3edfb", stroke:"#1f4e9c"},
+  algo:{n:"Mô-đun thuật toán",        fill:"#e6f4ea", stroke:"#2b7a44"},
+  state:{n:"Trạng thái dùng chung",   fill:"#fdecd6", stroke:"#b05f00"},
+  orch:{n:"Điều phối",                fill:"#ece7f8", stroke:"#5b3fa3"},
+  ctl:{n:"Điều khiển & an toàn",      fill:"#fbe3e3", stroke:"#a32a2a"},
+  hw:{n:"Phần cứng",                  fill:"#e7e9ec", stroke:"#4a4f57"},
+  eval:{n:"Đánh giá",                 fill:"#e3f5f6", stroke:"#0e7c86"}
+};
+
+const S = t => ({t, s:1});   // dòng chỉ có trong spec / báo cáo triển khai
+
+/* ------------------------------ NODES ------------------------------ */
+const NODES = [
+ /* ===== Đầu vào ===== */
+ {id:"in_audio",type:"data",prov:"P",w:210,title:"Luồng âm thanh",sub:"tiếng Việt · micro",
+  lines:["câu lệnh ghép, có định lượng, tự sửa ý"],
+  desc:"Luồng âm thanh tiếng Việt từ micro. Khẩu lệnh có thể là câu ghép nhiều bước, có đơn vị vật lý, hoặc tự sửa ý giữa chừng.",
+  facts:["Ví dụ trong paper: “đi thẳng 50 cm rồi quay trái 30 độ”; “đi thẳng à không rẽ phải đi”.",
+         S("Micro đi qua trình duyệt trên Console HTTPS :8080 (cần secure context) → POST /api/whisper (WAV) → ASR.")],
+  files:["jetbot_core/web.py (_whisper)"]},
+ {id:"in_cam",type:"data",prov:"P",w:210,title:"Chuỗi khung hình RGB",sub:"camera CSI cố định · 15 FPS",
+  lines:["816×616 → 320×240 → 160×120"],
+  desc:"Một camera RGB góc rộng gắn cố định phía trước, 15 khung/giây. Robot không có LiDAR, siêu âm, encoder hay IMU nên toàn bộ phát hiện vật cản và đo góc quay dựa vào ảnh.",
+  facts:[S("Chuỗi độ phân giải: capture 816×616 (nvargus, mode 3) → stream 320×240 → inference 160×120."),
+         S("320×240 đi vào YOLOv4-Tiny (yolo_use_full_frame); 160×120 đi vào hazard và la bàn thị giác."),
+         S("Camera CSI IMX219 cố định; thực đo 14.96–14.98 FPS khi chạy đồng thời toàn hệ thống.")],
+  files:["jetbot_core/hardware/camera.py","config.yaml → camera:"]},
+ {id:"in_batt",type:"data",prov:"S",w:210,title:"Điện áp & dòng tải",sub:"INA219 · I²C 0x41",
+  lines:["đọc 4 Hz · V_batt, I_load"],
+  desc:"Cảm biến công suất trên bo JetBot, dùng để bù sụt áp pin trong mô hình động học và làm tín hiệu phụ phát hiện kẹt bánh.",
+  facts:[S("Đọc thanh ghi bus voltage (0x02) và shunt voltage (0x01) bằng fcntl.ioctl, không cần thư viện ngoài; shunt 0.10 Ω."),
+         S("Lỗi đọc đánh dấu ok=False; không có thiết bị thì fallback SimulatedINA219."),
+         S("Không xuất hiện trong văn bản paper.")],
+  files:["jetbot_core/hardware/ina219.py"]},
+
+ /* ===== Nhánh âm thanh ===== */
+ {id:"asr",type:"model",prov:"P",w:260,title:"Nhận diện tiếng nói",sub:"ChunkFormer INT8 · CPU [1]",
+  lines:["Conformer chia đoạn có mặt nạ","~379 MiB RAM · không dùng GPU"],
+  desc:"Mô hình ChunkFormer dựa trên kiến trúc Conformer chia đoạn có mặt nạ, xử lý tốt câu tiếng Việt dài nhiều mệnh đề. Bản lượng tử 8-bit chạy trên CPU để GPU dành hoàn toàn cho thị giác máy tính.",
+  facts:["Tách tải CPU/GPU: ASR trên CPU, YOLOv4-Tiny trên GPU.",
+         S("Phục vụ qua HTTP với hợp đồng POST /inference (multipart file → {\"text\": …}); checkpoint “epoch24 INT8” (scripts/asr_chunkformer_server.py)."),
+         S("whisper.cpp local và zipformer cùng hợp đồng /inference; có script eval và stress test 10 phút."),
+         "Lời gọi mạng chạy bất đồng bộ để không làm nghẽn vòng phanh cứng 20 Hz."],
+  metrics:[["RAM","~379 MiB"],["Thiết bị","CPU Jetson Nano"],["Độ chính xác (WER)","paper chưa công bố"]],
+  refs:[1],files:["scripts/asr_chunkformer_server.py","jetbot_core/whisper_client.py"],evals:["E1","E8"]},
+ {id:"nlp",type:"prep",prov:"P",w:250,title:"Tiền xử lý ngôn ngữ cục bộ",sub:"phân tích ngay trên xe · CPU",
+  lines:["analyze_utterance(): < 1 ms"],
+  blocks:[
+   {h:"① Dừng khẩn cấp",t:"bắt tức thì “dừng lại”, “khoan” → phản xạ dừng 1.46–2.66 ms"},
+   {h:"② Chuẩn hóa đơn vị",t:"cm · phân · tấc · mét · độ → distance_m, angle_deg"},
+   {h:"③ Bảo vệ phủ định",t:"“đừng”, “không” → bắt buộc qua mô hình ra quyết định"}],
+  desc:"Phân tích nhanh văn bản ngay trên xe với ba chức năng được nêu trong paper: (1) bắt tức thời từ khóa dừng khẩn cấp; (2) chuẩn hóa chữ số sang đơn vị vật lý; (3) đánh dấu bảo vệ các câu chứa từ phủ định để tránh thực thi nhầm hành động bị cấm.",
+  facts:[S("Đầu ra analyze_utterance(): {raw, normalized, is_emergency_stop, has_negation, clauses[], offline_steps[], offline_complete}."),
+         S("Tách mệnh đề theo từ nối tuần tự (rồi, sau đó, xong, and then…); đổi số chữ sang số (ITN); chuẩn hóa Unicode NFC."),
+         S("Quy đổi: “nửa mét”→0.5 m; “1 mét rưỡi”→1.5 m; “30 phân”→0.30 m; “2 tấc”→0.20 m; 0.05 ≤ distance_m ≤ 3.0; “quay đầu”→180°; 5° ≤ angle_deg ≤ 360°."),
+         S("Dừng khẩn cấp: câu chỉ có một mệnh đề khớp tập lệnh dừng → huỷ hàng đợi, motion.stop, không gọi mô hình mạng."),
+         S("Đường nhanh offline: nếu mọi mệnh đề đều ánh xạ được và không có phủ định → offline_steps đi thẳng vào sequencer.")],
+  metrics:[["Thời gian phân tích","< 1 ms"],["Phản xạ dừng","1.46–2.66 ms"]],
+  files:["jetbot_core/vn_normalizer.py"],evals:["E6"]},
+
+ /* ===== Nhánh thị giác ===== */
+ {id:"yolo",type:"model",prov:"P",w:260,title:"Phát hiện đối tượng",sub:"YOLOv4-Tiny · TensorRT FP16 [2][3]",
+  lines:["80 lớp COCO · mạng vào 416×416","20.42 FPS · 48.97 ms · 944 MiB"],
+  desc:"Thuộc họ Scaled-YOLOv4 với kiến trúc CSPOSANet rút gọn. Nhận diện 80 lớp đồ vật quen thuộc (người, ghế, bàn, chai nước…) để hiểu ngữ cảnh và cung cấp vị trí cạnh đáy hộp bao trên sàn.",
+  facts:["Dựng thẳng từ trọng số Darknet sang TensorRT FP16; tệp engine ~32 MiB.",
+         "Một GPU context duy nhất (Single-GPU Lease): khóa tệp hệ điều hành; tiến trình điều khiển đọc kết quả chia sẻ qua kết nối nội bộ (2.21 ms/lượt, cập nhật WorldState 5.61 Hz).",
+         S("Ngưỡng tin cậy 0.32, NMS IoU 0.45; đầu vào là khung gốc 320×240; không còn ContourDetector sinh nhãn “object” rác."),
+         S("Chế độ yolo_mode: auto | inprocess | remote; host HTTPS :8091 dùng chung; khóa flock /tmp/cyj-yolov4-tiny-gpu.lock."),
+         S("Bảng ánh xạ từ khóa Việt → nhãn COCO: ghế→chair/sofa/bench, bàn→diningtable, màn hình→tvmonitor/laptop, chai nước→bottle…")],
+  metrics:[["Suy luận (TensorRT FP16)","48.97 ms/ảnh = 20.42 FPS"],["Cùng mô hình trên CPU (OpenCV)","1587.04 ms/ảnh = 0.63 FPS"],["Tăng tốc","≈ 32×"],["Bộ nhớ","944 MiB (GPU/RAM chung)"],["WorldState từ YOLO","5.61 Hz"]],
+  refs:[2,3],files:["jetbot_core/perception/yolov4_tiny.py","scripts/serve_yolov4_tiny.py"],evals:["E2","E7"]},
+ {id:"haz",type:"algo",prov:"P",w:260,title:"Đánh giá nguy hiểm đa tín hiệu",sub:"Multi-cue hazard · CPU · 160×120",
+  lines:["3.90–6.26 ms/khung · 14.98 Hz"],
+  blocks:[
+   {h:"① Quét ranh giới sàn",t:"mẫu sàn CIE Lab, hạ trọng số sáng w_L = 0.22, bộ lọc biên Sobel-Y"},
+   {h:"② Hành lang 3-bin + EMA",t:"d = min(d₂, 1.15d₁, 1.15d₃); α = 0.45"},
+   {h:"③ Thời gian va chạm",t:"TTC từ tốc độ thu hẹp khoảng cách"},
+   {h:"④ Kẹt bánh",t:"ảnh đứng yên khi đang cấp xung tiến → STUCK"},
+   {h:"Mức nguy hiểm",t:"CLEAR → CAUTION → DANGER · STUCK (hysteresis)"}],
+  desc:"Ước lượng vật cản độc lập với YOLOv4-Tiny (không nhận được tường nhà hay thùng bìa). Học mẫu màu mặt sàn ngay trước mũi xe trong không gian CIE Lab, hạ trọng số kênh sáng (w_L = 0.22) để khử bóng phản chiếu, kết hợp lọc biên ngang Sobel-Y để bắt chân tường trắng, và giới hạn vùng quét dưới đường chân trời thật của camera.",
+  facts:["Giải quyết hai lỗi của cách cũ (độ tối + mật độ cạnh thô): tường trắng phẳng bị coi là đường trống; bóng nắng/đèn trần phản chiếu gây báo động giả.",
+         S("Vùng quét trên khung 160×120: y = 86…117 (sát mũi xe); mẫu sàn lấy từ dải y = 104…118; mẫu đóng băng khi CAUTION/DANGER/STUCK."),
+         S("Ngưỡng: floor_color_thresh 28.0, floor_edge_thresh 95.0 (Sobel-Y), 3 hàng liên tiếp."),
+         S("DANGER: d ≤ 0.20 m trong ≥ 2 khung, hoặc (TTC ≤ 0.65 s và d ≤ 0.38 m); thoát khi d ≥ 0.26 m. CAUTION: d ≤ 0.45 m hoặc TTC ≤ 1.5 s."),
+         S("STUCK: đang cấp xung tiến > 0.45 s và (dịch chuyển ảnh < 0.32 px trong 3 khung, hoặc dòng INA219 ≥ 1450 mA hai lần đọc)."),
+         S("Hợp nhất vật cản ngữ nghĩa: hộp bao YOLO chạm sàn (y₁ ≥ 0.76, conf ≥ 0.38, còn mới < 0.6 s) kéo khoảng cách cột về d_obj.")],
+  eq:[{n:"(1)",h:"ΔE(y) = √[ (<i>w</i><sub>L</sub>·ΔL)² + Δa² + Δb² ],  <i>w</i><sub>L</sub> = 0.22",c:"Độ lệch màu so với mẫu sàn trong CIE Lab (paper: w_L = 0.22; công thức khai triển từ spec V4)."},
+      {n:"(2)",h:"<i>u</i> = clamp( (<i>y</i><sub>bot</sub> − <i>y</i><sub>hit</sub>) / (<i>y</i><sub>bot</sub> − <i>y</i><sub>top</sub>), 0, 1 );   <i>d</i><sub>floor</sub> = 0.08 + 2.02·<i>u</i><sup>γ</sup>,  γ = 1.8",c:"Ánh xạ phối cảnh hàng ảnh chạm vật cản → khoảng cách (m); y_top = 86, y_bot = 117."},
+      {n:"(3)",h:"<i>d</i><sub>raw</sub> = min( <i>d</i><sub>2</sub>, 1.15·<i>d</i><sub>1</sub>, 1.15·<i>d</i><sub>3</sub> );   <i>d</i><sub>s</sub>(t) = α·<i>d</i><sub>raw</sub>(t) + (1 − α)·<i>d</i><sub>s</sub>(t−1),  α = 0.45",c:"Khoảng cách hành lang thân xe trên 3 trong 5 cột, làm mượt EMA."},
+      {n:"(4)",h:"<i>v</i><sub>close</sub> = [ <i>d</i><sub>s</sub>(t−1) − <i>d</i><sub>s</sub>(t) ] / Δt;   TTC = <i>d</i><sub>s</sub> / <i>v</i><sub>close</sub>  (nếu <i>v</i><sub>close</sub> &gt; 0.05 m/s)",c:"Thời gian đến va chạm; v_close làm mượt EMA với β = 0.35."},
+      {n:"(5)",h:"<i>d</i><sub>obj</sub> = 0.08 + 1.40·clamp( (0.98 − <i>y</i><sub>1</sub>)/0.22, 0, 1 )<sup>1.3</sup>;   <i>d</i><sub>i</sub> ← min(<i>d</i><sub>i</sub>, <i>d</i><sub>obj</sub>)",c:"Hợp nhất hộp bao YOLO: y₁ là toạ độ chuẩn hóa của cạnh đáy hộp."}],
+  metrics:[["Thời gian/khung (sau tối ưu)","3.90–6.26 ms"],["Trước tối ưu","8.93 ms"],["Tốc độ cập nhật","14.98 Hz"]],
+  files:["jetbot_core/perception/depth.py (MultiCueHazardEstimator)"],evals:["E3","E7"]},
+ {id:"vis",type:"algo",prov:"P",w:260,title:"La bàn thị giác",sub:"tương quan pha (phase correlation) [4]",
+  lines:["ψ = Σ atan(dx / f_x)","tin cậy ≥ 0.32"],
+  desc:"Đo độ dịch chuyển ngang giữa hai khung hình liên tiếp trong miền tần số trên ảnh xám, tích phân thành góc quay tương đối để bù cho việc thiếu IMU. Nếu động cơ chạy tiến nhưng độ trôi ảnh gần 0 trong nhiều khung liên tiếp thì hệ thống phát hiện kẹt bánh (STUCK).",
+  facts:[S("ROI trung tâm 74×136 trên khung 160×120 (y 18…92, x 12…148) có cửa sổ Hanning; cv2.phaseCorrelate trên hai khung cách nhau Δt ∈ [0.02, 0.35] s."),
+         S("Chỉ cộng dồn khi flow_conf ≥ 0.32 và |Δψ| ≤ 35° (loại nhảy bậc do lóa sáng)."),
+         S("Xuất vào WorldState: flow_dx, flow_dy, flow_mag_px, flow_conf, visual_yaw_deg."),
+         "Thực nghiệm bàn: luồng dịch chuyển quang học 19.5–20.5 pixel/khung trong hai bước quay 25°."],
+  eq:[{n:"(6)",h:"<i>f</i><sub>x</sub> = (<i>W</i>/2) / tan( HFOV / 2 ),   <i>W</i> = 160,  HFOV = 120°",c:"Tiêu cự ngang quy đổi trên ảnh rộng 160 px (HFOV là giá trị khởi tạo, cần hiệu chuẩn thực địa)."},
+      {n:"(7)",h:"Δψ = arctan( <i>dx</i> / <i>f</i><sub>x</sub> );   ψ<sub>cum</sub> ← ψ<sub>cum</sub> + Δψ  khi conf ≥ 0.32 và |Δψ| ≤ 35°",c:"Quay trái → cảnh trôi sang phải (dx &gt; 0, Δψ dương); quay phải → dx &lt; 0."}],
+  metrics:[["Chi phí","< 1.5 ms/khung (spec)"],["Phát hiện kẹt","dịch chuyển < 0.32 px / 3 khung"]],
+  refs:[4],files:["jetbot_core/kinematics.py (VisualMotionEstimator)"],evals:["E3","E5"]},
+
+ /* ===== Trạng thái ===== */
+ {id:"world",type:"state",prov:"P",w:250,title:"WorldState",sub:"15 Hz · tóm tắt môi trường",
+  blocks:[
+   {h:"objects",t:"nhãn COCO + vị trí, z (m)"},
+   {h:"hazard_level · front_m",t:"CLEAR / CAUTION / DANGER / STUCK"},
+   {h:"corridor_m · left_m · right_m",t:"khoảng thoáng; free_side"},
+   {h:"ttc_s · stuck",t:"thời gian va chạm, kẹt bánh"},
+   {h:"visual_yaw_deg · flow_conf",t:"yaw thị giác, độ tin cậy"},
+   {h:"robot.battery · pose",t:"V, I, hệ số áp; dead-reckoning"}],
+  desc:"Bản đồ trạng thái môi trường tổng hợp vật cản và đối tượng; đồng thời là đầu ra phục vụ theo dõi an toàn. Là nguồn đọc duy nhất của planner, safety, sequencer và mô hình ra quyết định (dưới dạng compact world).",
+  facts:[S("Giữ nguyên mọi trường cũ (front_m, bins, blocked, direction, confidence, source, last_update); trường mới được thêm vào cùng dict."),
+         S("compact world gửi mô hình quyết định: motion_locked, estop, blocked, front_m, free_side, visible_objects, hazard, stuck, ttc_s, battery_v."),
+         S("Đối tượng YOLO cập nhật 5.61 Hz; hazard 14.98 Hz; batch rỗng xoá đối tượng cũ ngay (không còn “ghost”).")],
+  files:["jetbot_core/world.py"],evals:["E6"]},
+
+ /* ===== Quyết định ===== */
+ {id:"dec",type:"model",prov:"P",w:250,title:"Mô hình ra quyết định",sub:"h2o-lightning-4b [5]",
+  lines:["lược đồ JSON khóa · ≤ 6 bước","0.69–1.30 s / lượt"],
+  blocks:[
+   {h:"Vào",t:"câu lệnh đã chuẩn hóa + compact world"},
+   {h:"Ra",t:"{say, kind, needs_confirm, steps[ ]}"},
+   {h:"Hiểu",t:"phủ định · tự sửa ý · đa bước · né vật cản"}],
+  desc:"Mô hình ngôn ngữ cỡ nhỏ tối ưu cho suy luận nhanh (kế thừa định hướng dòng H2O-Danube). Tiếp nhận câu lệnh cùng tóm tắt WorldState và bị khóa lược đồ JSON để sinh chuỗi tối đa 6 bước hành động có tham số rõ ràng.",
+  facts:[S("Khóa lược đồ: response_format json_schema strict; HTTP 400 → thử lại một lần với json_object."),
+         S("Tham số: temperature 0.0, max_tokens 160, timeout 4 s; endpoint OpenAI-compatible :8777 (đường hầm SSH thủ công)."),
+         S("kind ∈ {action, status, open_qa, none}; act ∈ {stop, forward, backward, left, right, explore, scan, go_to, follow, inspect, forward_until_obstacle, search_object, status, none}."),
+         S("Bước chấp nhận duration | distance_m (0.05–3.0) | angle_deg (5–360) | target | stop_m."),
+         S("Thứ tự ưu tiên của Agent: dừng khẩn cấp → từ khóa Monitor → trạng thái offline → bước offline đầy đủ → mô hình quyết định → LLM hỏi đáp mở → dự phòng offline → thất bại “decision_unavailable”."),
+         "Chưa đạt < 400 ms; kết nối còn phụ thuộc tunnel thủ công (tồn tại nêu trong paper)."],
+  metrics:[["Độ trễ","0.69–1.30 s / lượt"],["Độ chính xác ngữ nghĩa","8/8 kịch bản"],["Mục tiêu độ trễ","< 400 ms (chưa đạt)"]],
+  refs:[5],files:["jetbot_core/typesafe_client.py","jetbot_core/agent.py"],evals:["E4"]},
+ {id:"qa",type:"model",prov:"S",dashed:1,w:250,title:"LLM hỏi đáp mở",sub:"gemma-4-E4B-it · tuỳ chọn",
+  lines:["chỉ khi kind = open_qa"],
+  desc:"Mô hình tổng quát thứ hai, không nằm trong đường điều khiển. Chỉ được gọi khi mô hình quyết định phân loại câu hỏi là không-robot, hoặc khi cấu hình bật llm.enabled_for_control (mặc định tắt).",
+  facts:[S("base_url :8443/v1 · timeout 30 s · max_tokens 400 · temperature 0.2 · enable_thinking false."),
+         S("Không xuất hiện trong văn bản paper; mất kết nối không chặn robot.")],
+  files:["jetbot_core/llm.py"]},
+
+ /* ===== Điều phối ===== */
+ {id:"seq",type:"orch",prov:"P",w:280,title:"ActionSequencer",sub:"điều phối tuần tự theo sự kiện · 10 Hz",
+  blocks:[
+   {h:"Hàng đợi ≤ 6 bước",t:"phát từng bước một, chờ bước trước hoàn tất — lệnh sau không ghi đè lệnh trước"},
+   {h:"Cổng hoàn thành",t:"StepCompleted(step_id) · ScanCompleted · hết quãng đường"},
+   {h:"Cổng quay thị giác lai",t:"dừng khi θ_quay ≥ θ − 2°; mất vân ảnh → dừng đúng T_nom"},
+   {h:"Ngắt lời · tái quyết định",t:"barge-in huỷ chuỗi cũ; bị chặn → gọi lại mô hình (≤ 2 lần)"}],
+  desc:"Giữ hàng đợi sự kiện để chỉ phát từng bước và đợi bước trước hoàn tất (hết quãng đường hoặc đạt góc quay từ la bàn thị giác) mới chuyển sang bước sau. Hỗ trợ ngắt lời và cắt góc theo dịch chuyển camera.",
+  facts:[S("Thread riêng, tick_hz 10 (25 Hz khi đang có bước angle_deg); max_steps 6; step_grace_timeout 1.5 s; scan_timeout 6 s."),
+         S("Callback EventBus chỉ cập nhật cờ trạng thái và đánh thức luồng — không gọi HTTP hay sleep trong luồng phát sự kiện."),
+         S("Bị chặn khi chạy một bước đơn → dừng an toàn, FAILED(obstacle_blocked), không tái quyết định, không tự xoay."),
+         S("Chuỗi ≥ 2 bước và redecide_on_block: chỉ tái quyết định nếu có một bên thoáng ≥ 0.35 m; cả hai bên < 0.35 m → dừng."),
+         S("allow_motion = false → bước đầu trả motion_locked, task FAILED, không quay bánh.")],
+  eq:[{n:"(8)",h:"θ<sub>turned</sub> = ψ(t) − ψ(t<sub>0</sub>) (trái);  ψ(t<sub>0</sub>) − ψ(t) (phải).   Dừng khi  θ<sub>turned</sub> ≥ θ − θ<sub>lead</sub>  hoặc  <i>t</i> ≥ <i>T</i><sub>ceil</sub> = 1.30·<i>T</i><sub>nom</sub>(θ)",c:"θ_lead = 2°; nếu flow_conf < 0.32 thì dừng đúng tại T_nom(θ)."}],
+  files:["jetbot_core/sequencer.py"],evals:["E5","E6"]},
+ {id:"kin",type:"algo",prov:"S",w:280,title:"Mô hình động học",sub:"cm / độ → thời lượng · bù áp pin",
+  lines:["T(d) = τ_lin + d / v_eff","T_nom(θ) = τ_ang + θ / ω_eff"],
+  desc:"Quy đổi hai chiều giữa đơn vị vật lý (distance_m, angle_deg) và thời lượng điều khiển, có bù ma sát tĩnh (dead-zone) và sụt áp pin theo INA219. Thông số hiện là giá trị khởi tạo, chưa hiệu chuẩn trên sàn rộng (paper: hạng mục đang thực hiện).",
+  facts:[S("Khởi tạo: τ_lin = 0.10 s, v_lin = 0.28 m/s, τ_ang = 0.09 s, ω = 145°/s tại 12.0 V; k_V ∈ [0.78, 1.25]."),
+         S("Trần: distance ≤ 3.0 m, thời lượng bước ≤ 12 s; lệnh thường vẫn clamp ≤ 4 s."),
+         S("Cập nhật pose bằng dead-reckoning (không phải đo bằng encoder)."),
+         S("scripts/calibrate_kinematics.py giải hệ tuyến tính từ hai lần chạy mẫu (chỉ chạy khi có cờ mở khóa tường minh).")],
+  eq:[{n:"(9)",h:"<i>k</i><sub>V</sub> = clamp( <i>V</i><sub>batt</sub> / <i>V</i><sub>ref</sub>, 0.78, 1.25 )",c:"Hệ số vận tốc theo điện áp pin."},
+      {n:"(10)",h:"<i>T</i>(<i>d</i>) = τ<sub>lin</sub> + <i>d</i> / max(0.05, <i>v</i><sub>eff</sub>),   <i>v</i><sub>eff</sub> = <i>v</i><sub>lin</sub>·<i>k</i><sub>V</sub>·(<i>cmd</i>/<i>cruise</i>)",c:"Quãng đường → thời lượng, kẹp trong [0.15, 12] s."},
+      {n:"(11)",h:"<i>T</i><sub>nom</sub>(θ) = τ<sub>ang</sub> + θ / max(15, ω<sub>eff</sub>),   ω<sub>eff</sub> = ω·<i>k</i><sub>V</sub>·(<i>turn</i>/<i>turn</i><sub>0</sub>)",c:"Góc quay → thời lượng chuẩn."}],
+  files:["jetbot_core/kinematics.py (KinematicsModel)"],evals:["E5"]},
+
+ /* ===== Điều khiển & an toàn ===== */
+ {id:"tools",type:"ctl",prov:"S",w:250,title:"ToolRouter",sub:"cổng duy nhất từ ý định → hành động",
+  lines:["bật → e-stop → recovery → khóa chuyển động"],
+  desc:"Mọi lời gọi hành động đi qua cùng chuỗi kiểm tra trước khi tới handler; không có nhánh mã nào gọi trực tiếp động cơ.",
+  facts:[S("Thứ tự cổng: tool_enabled → e-stop → recovery_active → motion_locked (allow_motion) → handler."),
+         S("Công cụ: motion.forward|backward|left|right|stop|explore; camera.look_*; camera.scan_environment; camera.inspect; nav.go_to; nav.follow; memory.remember; task.complete|fail."),
+         S("Nhận phản xạ dừng khẩn cấp từ tiền xử lý: motion.stop vẫn được phép khi e-stop.")],
+  files:["jetbot_core/tools.py"],evals:["E6"]},
+ {id:"plan",type:"ctl",prov:"S",w:250,title:"LocalPlanner",sub:"10 Hz · chế độ → xung hai bánh",
+  lines:["forward · backup · left · right · explore · follow"],
+  desc:"Bộ điều hướng phản xạ: chuyển chế độ hiện hành thành MotionCommand từ các bin thoáng trong WorldState và phát sự kiện hoàn tất bước.",
+  facts:[S("Phát StepCompleted(step_id) khi hết thời hạn; NavigationBlocked / Recovered / RecoveryFailed khi bị chặn."),
+         S("Chỉ tự xoay “recovery” ở chế độ explore (auto_recovery_modes); lệnh forward/follow gặp vật cản → MotionCommand(0,0) và báo bị chặn — không bao giờ tự quay tròn."),
+         S("Mọi lệnh đều đi qua SafetyController.request; planner không chạm động cơ.")],
+  files:["jetbot_core/navigation.py"],evals:["E5","E6"]},
+ {id:"safe",type:"ctl",prov:"P",w:250,title:"SafetyController",sub:"chốt an toàn · 20 Hz",
+  blocks:[
+   {h:"Cắt lực động cơ",t:"khi gặp vật cản (hazard DANGER)"},
+   {h:"Khóa lệnh đi thẳng",t:"chỉ phanh đứng yên, không tự xoay tròn"},
+   {h:"STUCK / CAUTION",t:"STUCK chặn tiến, cho phép lùi/dừng; CAUTION giảm tốc theo khoảng cách & TTC"},
+   {h:"Watchdog",t:"hết hạn lệnh → dừng (command_timeout 1.2 s)"}],
+  desc:"Ở tầng cuối, chốt an toàn 20 Hz luôn giữ quyền cắt lực động cơ khi gặp vật cản, đồng thời khóa lệnh đi thẳng trực tiếp chỉ được phanh đứng yên chứ không tự xoay tròn tại chỗ.",
+  facts:[S("Chặn khi: allow_motion = false, e-stop, perception cũ (require_fresh_perception_to_move), vi phạm ngưỡng; min_obstacle 0.18 m, slow 0.36 m, turn 0.06 m; giới hạn tốc độ 0.25 / quay 0.35."),
+         S("Là nơi duy nhất vòng lặp gọi motors.set_speeds / stop; ghi MotorLedger (requested / applied / rejected) cho Monitor."),
+         S("Một khung hazard DANGER không làm xe quay: sau V4 các bánh không bao giờ ngược chiều khi nhận lệnh “đi thẳng”.")],
+  files:["jetbot_core/safety.py"],evals:["E5","E6"]},
+
+ /* ===== Đầu ra ===== */
+ {id:"motors",type:"hw",prov:"P",w:220,title:"Hai bánh vi sai",sub:"đầu ra: chuỗi xung điều khiển",
+  lines:["Motor HAT · I²C 0x60","tối đa 0.28"],
+  desc:"Chuỗi xung điều khiển hai bánh xe thực thi tuần tự theo quãng đường / góc quay. Không có encoder.",
+  facts:[S("Thứ tự backend: jetbot.Robot → Adafruit MotorHAT → SimulatedMotors; max_speed 0.28, min_command 0.05."),
+         "Bánh xe thật giữ trạng thái khóa trong toàn bộ kiểm thử mock."],
+  files:["jetbot_core/hardware/motors.py"]},
+ {id:"out_world",type:"data",prov:"P",w:220,title:"WorldState · giám sát",sub:"đầu ra: bản đồ trạng thái",
+  lines:["phục vụ theo dõi an toàn"],
+  desc:"Đầu ra thứ hai của hệ thống: bản đồ trạng thái môi trường phục vụ theo dõi an toàn.",
+  facts:[S("Hiển thị qua Console :8080 (MJPEG + API) và Pipeline Monitor :8090 (telemetry, trace, sức khỏe).")],
+  files:["jetbot_core/web.py","jetbot_core/monitor.py"]}
+];
+
+/* ------------------------------ ĐÁNH GIÁ ------------------------------ */
+const EVALS = [
+ {id:"E1",tgt:["asr","nlp"],prov:"P",
+  data:{title:"Bộ WAV có nhãn",lines:["train.jsonl + WAV thu sẵn","(công cụ trong repo)"],prov:"S",
+        desc:"Bộ âm thanh có nhãn dùng cho script đánh giá ChunkFormer qua HTTP và stress test 10 phút. Paper chưa công bố WER.",files:["scripts/eval_chunkformer_http.py","scripts/report_chunkformer_eval.py","scripts/run_10min_asr_stress.py"]},
+  title:"E1 · Nhận diện tiếng nói",lines:["CPU, ~379 MiB RAM","câu ghép nhiều vế: ổn định (định tính)","WER: chưa có số liệu trong paper"],
+  desc:"Đánh giá nhận diện tiếng nói. Paper nêu việc chạy ổn định trên CPU Jetson Nano với câu ghép nhiều vế; chưa nêu WER/CER.",
+  metrics:[["Bộ nhớ","~379 MiB RAM"],["Thiết bị","CPU (INT8)"],["Kết quả","nhận diện ổn định câu ghép"]]},
+ {id:"E2",tgt:["yolo"],prov:"P",
+  data:{title:"Ảnh mẫu dog.jpg + camera thật",lines:["50 lượt sau 3 lượt khởi động","416×416, batch = 1"],prov:"S",
+        desc:"Ảnh Darknet chính thức dog.jpg dùng cho smoke test; thêm đo camera trực tiếp song song với CYJ và ChunkFormer. Đây là smoke test tính đúng đầu ra, chưa phải mAP trên COCO.",files:["scripts/benchmark_yolov4_tiny.py","Docs/CYJ_YOLOv4_Tiny_Benchmark.json"]},
+  title:"E2 · Phát hiện đối tượng",lines:["CPU/OpenCV 1587.04 ms (0.63 FPS)","TensorRT FP16 48.97 ms (20.42 FPS)","dog 0.8703 · truck 0.8199 · bicycle 0.6016"],
+  desc:"So sánh backend và so sánh mô hình phát hiện trên Jetson Nano (Python 3.6.9, TensorRT 7.1.3, OpenCV 4.1.1).",
+  metrics:[["OpenCV CPU (5 lượt)","1587.04 ms mean · P95 1611.94 · 0.63 FPS · không có detection ở ngưỡng 0.25"],["TensorRT FP16 (50 lượt)","48.97 ms mean · P95 50.82 · 20.42 FPS · PASS"],["Tăng tốc","≈ 32×"],["Camera host (nguồn MJPEG trần 12 FPS)","11.98 FPS"],["POST /infer ảnh mẫu","52.37 ms"],["GET kết quả chia sẻ","2.21 ms mean · P95 3.02 ms (mục tiêu < 1.5 ms chưa đạt)"],["So sánh mô hình","YOLOv4-Tiny được chọn: NanoDet-M lỗi tương thích toán tử ONNX trên OpenCV 4.1.1; SSD-MobileNet-V2 cần chuyển đổi trung gian phức tạp hơn và dễ sinh nhiều hộp chồng lấn ở rìa ảnh"]]},
+ {id:"E3",tgt:["haz","vis"],prov:"P",
+  data:{title:"Khung hình phòng làm việc",lines:["bóng cửa sổ trên bàn + ghế","(ảnh tổng hợp: tường trắng, sàn tối)"],prov:"P",
+        desc:"Paper so sánh trên khung hình thật có bóng sáng cửa sổ phản chiếu trên mặt bàn và ghế phía trước. Spec V3 bổ sung ca ảnh tổng hợp: tường trắng phẳng, sàn tối đồng nhất, vật cản lệch tâm, kẹt bánh.",files:["tests/test_decision_pipeline.py","Docs/CYJ_Kinematics_And_Hazard_Spec.md §4"]},
+  title:"E3 · Đánh giá nguy hiểm",lines:["3.90–6.26 ms/khung · 14.98 Hz (CPU)","cũ: 0.06 m — DANGER (báo giả)","mới: CLEAR, nhận đúng chair"],
+  desc:"So sánh phương pháp đánh giá nguy hiểm trên ảnh thật và đo chi phí CPU.",
+  metrics:[["Chi phí/khung","3.90–6.26 ms (trước tối ưu: 8.93 ms)"],["Tốc độ camera","14.96–14.98 FPS"],["Cách cũ (độ tối + mật độ cạnh thô)","liên tục báo 0.06 m — DANGER, xe quay tròn khi kêu đi thẳng"],["CIE Lab (giảm w_L) + Sobel-Y + khóa quay vòng","CLEAR ổn định; nhận đúng đối tượng chair"],["Hạn chế","ước lượng đơn ảnh chưa xử lý được kính trong suốt hoặc bậc thềm hụt"]]},
+ {id:"E4",tgt:["dec"],prov:"P",
+  data:{title:"8 kịch bản ngữ nghĩa",lines:["cấm đoán · tự sửa ý · đa bước","scan→go_to · tìm vật · vật cản · status · hỏi chung"],prov:"P",
+        desc:"Tám ca đánh giá ngữ nghĩa với mô hình thật: phủ định, tự sửa lời, ba hành động có thời lượng, scan rồi go_to ghế, tìm chai, macro vật cản, trạng thái, định tuyến câu hỏi chung. Không có kế hoạch nào được gửi tới động cơ (bánh khóa).",files:["scripts/smoke_decision_pipeline.py","Docs/CYJ_Decision_Pipeline_Acceptance_Report.md"]},
+  title:"E4 · Mô hình ra quyết định",lines:["0.69–1.30 s / lượt","8/8 kịch bản đạt","mục tiêu < 400 ms: chưa đạt"],
+  desc:"So sánh với LLM đa năng cỡ lớn: độ trễ nhiều giây và hay lỗi cấu trúc JSON; h2o-lightning-4b khóa lược đồ JSON rút xuống 0.69–1.30 s.",
+  metrics:[["Độ trễ suy luận mạng","0.69–1.30 s / lượt"],["Chính xác ngữ nghĩa","8/8 kịch bản phức tạp"],["Phân tích ngôn ngữ tại chỗ","< 1 ms"],["Phản xạ dừng","1.46–2.66 ms"],["Tồn tại","chưa < 400 ms; phụ thuộc tunnel thủ công"]]},
+ {id:"E5",tgt:["seq","kin","plan","safe","vis"],prov:"P",
+  data:{title:"Chuỗi 4 bước trên mặt bàn",lines:["“đi thẳng 8 cm rồi lùi 8 cm xong","quay trái 25 độ rồi quay phải 25 độ”"],prov:"P",
+        desc:"Thử nghiệm trực tiếp trên mặt bàn với camera 15 FPS thật; bánh tự khóa sau khi xong.",files:["Docs/report/report.tex §4.3"]},
+  title:"E5 · Điều phối & vận hành",lines:["đúng thứ tự 4 bước trong 2.24 s","luồng ảnh 19.5–20.5 px/khung","chưa hiệu chuẩn trên sàn rộng"],
+  desc:"Kiểm chứng vận hành ngắn: hai bước tiến/lùi cấp xung đều cho hai bánh (không còn tự quay vòng); hai bước quay dùng luồng dịch chuyển quang học để cắt góc.",
+  metrics:[["Tổng thời gian 4 bước","2.24 s"],["Luồng dịch chuyển (hai bước quay)","19.5–20.5 pixel/khung"],["RAM trống khả dụng","1.49–1.51 GB / 3.96 GB"],["Tồn tại","chưa hiệu chuẩn vận tốc và góc mở camera trên sàn rộng"]]},
+ {id:"E6",tgt:["*"],prov:"P",
+  data:{title:"Bộ kiểm thử giả lập",lines:["180 unit test · 24 kịch bản dry-run","(bộ điều khiển động cơ mô phỏng)"],prov:"P",
+        desc:"Toàn bộ kiểm thử đơn vị và kịch bản chạy chuỗi hành động dùng bộ điều khiển động cơ mô phỏng trong bộ nhớ khi bánh xe thật giữ trạng thái khóa.",files:["tests/","scripts/test_pipeline_dry_run.py"]},
+  title:"E6 · Kiểm thử tổng thể",lines:["180/180 mock test đạt","24/24 kịch bản đạt","bánh thật giữ khóa"],
+  desc:"Kiểm tra chuỗi đa bước, khóa an toàn, chống quay vòng.",
+  metrics:[["Unit / regression","180/180 PASS"],["Kịch bản dry-run (paper)","24/24 đạt"],["Ghi chú từ báo cáo V4","24 PASS · 0 FAIL · 7 SKIPPED / 31 ca — 7 ca cần Decision Model trực tuyến bị bỏ qua vì tunnel :8777 offline, không tính PASS giả"],["Nguồn","phần đánh giá phần cứng thật chỉ gồm đo tài nguyên với camera trực tiếp và chạy chuỗi ngắn trên bàn"]]},
+ {id:"E7",tgt:["asr","yolo","haz","world"],prov:"P",
+  data:{title:"Chạy đồng thời toàn hệ",lines:["camera 15 FPS + YOLO GPU","+ ChunkFormer CPU + Monitor"],prov:"P",
+        desc:"Đo tài nguyên khi mọi dịch vụ chạy cùng lúc trên Jetson Nano 4 GB (RAM dùng chung CPU/GPU).",files:["Docs/CYJ_YOLOv4_WorldState_V4_Implementation_Report.md"]},
+  title:"E7 · Tài nguyên",lines:["RAM trống 1.49–1.51 / 3.96 GB","YOLO 944 MiB · ChunkFormer ~379 MiB","camera 14.96–14.98 FPS"],
+  desc:"Phân tách tải CPU/GPU và bảo vệ thời gian thực: ChunkFormer INT8 trên CPU; YOLOv4-Tiny trên GPU với một context duy nhất.",
+  metrics:[["RAM trống","1.49–1.51 GB / 3.96 GB"],["YOLOv4-Tiny","944 MiB RSS"],["ChunkFormer INT8","~379 MiB RAM"],["run.py","~100 MiB RSS (không nạp thêm engine)"],["Camera / hazard","14.963 FPS / 14.982 Hz"],["Hạ chi phí xử lý ảnh","ảnh nguy hiểm thu về 160×120, lấy mẫu thưa, đóng băng mẫu sàn khi nguy hiểm: 8.93 → 3.90–6.26 ms"]]}
+];
+const LIMITS = {id:"E8",tgt:["dec","kin","haz"],prov:"P",title:"E8 · Hạn chế còn tồn tại đến giữa kỳ",
+  lines:["① Chưa hiệu chuẩn vận tốc và góc mở camera trên sàn rộng.   ② Độ trễ mô hình ra quyết định 0.69–1.30 s chưa xuống dưới 400 ms; kết nối còn phụ thuộc tunnel thủ công.   ③ Ước lượng đơn ảnh chưa xử lý được vách kính trong suốt hoặc bậc thềm hụt."],
+  desc:"Ba vấn đề tồn tại nêu trong paper (§4.3).",
+  metrics:[["①","chưa hiệu chuẩn vận tốc và góc mở camera trên sàn rộng"],["②","độ trễ mô hình ra quyết định chưa < 400 ms; tunnel thủ công"],["③","vách kính trong suốt / bậc thềm hụt chưa xử lý"],["Kế hoạch","hiệu chuẩn thực địa → tối ưu độ trễ < 400 ms → kiểm thử sàn rộng → vật cản trong suốt → video demo"]]};
+
+/* ------------------------------ CẠNH ------------------------------ */
+/* kind: 'f' dữ liệu · 'b' phản hồi/tuỳ chọn (đứt nét) */
+const EDGES = [
+ {id:"a1",from:"in_audio",to:"asr",label:"âm thanh",rate:"",desc:"Âm thanh ghi từ micro trình duyệt gửi tới dịch vụ ASR (WAV).",src:"web.py:_whisper → whisper_client.transcribe_bytes"},
+ {id:"a2",from:"asr",to:"nlp",label:"văn bản",desc:"Bản ghi tiếng Việt từ POST /inference ({\"text\"}); Agent.submit(text, source=whisper).",src:"web.py:_whisper → agent.submit"},
+ {id:"a3",from:"nlp",to:"dec",label:"lệnh chuẩn hóa",desc:"Câu lệnh đã chuẩn hóa (distance_m / angle_deg) và các cờ phủ định gửi tới mô hình ra quyết định khi chưa thể biên dịch offline.",src:"agent.py:_handle_pipeline"},
+ {id:"a4",from:"nlp",to:"seq",label:"offline_steps — đường nhanh (< 2 ms, không qua mạng)",kind:"b",prov:"S",desc:"Khi mọi mệnh đề đều ánh xạ được và không có phủ định, các bước biên dịch sẵn được nạp thẳng vào sequencer, bỏ qua mô hình mạng.",src:"agent.py:_handle_pipeline (offline_complete)"},
+ {id:"a5",from:"nlp",to:"tools",label:"dừng khẩn cấp: cancel + motion.stop (1.46–2.66 ms)",desc:"Phản xạ dừng: huỷ hàng đợi và gửi motion.stop; không gọi mô hình mạng.",src:"agent.py:_handle_pipeline (is_emergency_stop)"},
+ {id:"c1",from:"in_cam",to:"yolo",label:"320×240",desc:"Khung gốc 320×240 được đưa vào YOLOv4-Tiny (yolo_use_full_frame).",src:"perception/pipeline.py"},
+ {id:"c2",from:"in_cam",to:"haz",label:"160×120",desc:"Ảnh thu nhỏ 160×120 cho đánh giá nguy hiểm (CPU).",src:"perception/pipeline.py"},
+ {id:"c3",from:"in_cam",to:"vis",label:"160×120 xám",desc:"Ảnh xám 160×120 cho tương quan pha (ROI trung tâm).",src:"perception/pipeline.py"},
+ {id:"c4",from:"yolo",to:"haz",label:"hộp bao (fusion)",prov:"S",desc:"Hộp bao YOLO còn mới (< 0.6 s) và chạm sàn được hợp nhất vào khoảng cách cột (Object-Aware Hazard Fusion).",src:"perception/depth.py"},
+ {id:"c5",from:"yolo",to:"world",label:"objects · 5.61 Hz",desc:"Danh sách đối tượng COCO cập nhật vào WorldState với z = khoảng cách ước lượng.",src:"perception/pipeline.py"},
+ {id:"c6",from:"haz",to:"world",label:"hazard, TTC, stuck · 14.98 Hz",desc:"Trường mức nguy hiểm được thêm vào WorldState.obstacles, giữ nguyên các trường cũ.",src:"perception/depth.py → world.update_obstacles"},
+ {id:"c7",from:"vis",to:"world",label:"yaw, flow_conf",desc:"Yaw thị giác tích phân và độ tin cậy luồng ảnh.",src:"perception/pipeline.py"},
+ {id:"c8",from:"in_batt",to:"world",label:"V, I (4 Hz) → robot.battery",prov:"S",desc:"Pin và dòng tải; cung cấp hệ số k_V cho động học và cờ stall cho phát hiện kẹt.",src:"runtime.py (đọc 4 Hz)"},
+ {id:"d1",from:"world",to:"dec",label:"compact world",desc:"Tóm tắt môi trường gọn nhẹ gửi cùng câu lệnh.",src:"typesafe_client.py:build_compact_world"},
+ {id:"d2",from:"dec",to:"seq",label:"steps[ ] ≤ 6 (JSON)",desc:"Chuỗi bước hành động có cấu trúc, đã qua validate_steps.",src:"agent.py:enqueue → sequencer.enqueue"},
+ {id:"d3",from:"seq",to:"dec",label:"tái quyết định (≤ 2 lần)",kind:"b",desc:"Khi bị chặn giữa chuỗi và có một bên thoáng ≥ 0.35 m, sequencer gọi lại mô hình quyết định với các bước còn lại để chèn bước lùi/rẽ né. (Paper vẽ vòng phản hồi này từ khối điều hướng & an toàn; trong mã nó đi qua sự kiện NavigationBlocked tới sequencer.)",src:"sequencer.py: max_redecide_per_task"},
+ {id:"d4",from:"dec",to:"qa",label:"kind = open_qa",kind:"b",prov:"S",desc:"Câu hỏi không-robot được chuyển sang LLM hỏi đáp mở (nếu bật).",src:"agent.py:_handle_pipeline"},
+ {id:"d5",from:"world",to:"seq",label:"visual_yaw, flow_conf, hazard",desc:"Cổng quay thị giác đọc yaw thị giác mỗi tick 25 Hz; bước tiến đọc hazard/stuck.",src:"sequencer.py:_tick"},
+ {id:"d6",from:"world",to:"kin",label:"battery_v",prov:"S",desc:"Điện áp pin tại thời điểm kích hoạt bước để tính k_V.",src:"sequencer.py → kinematics"},
+ {id:"d7",from:"kin",to:"seq",label:"T(d), T_nom(θ), T_ceil",prov:"S",desc:"Thời lượng điều khiển cho bước có distance_m hoặc angle_deg.",src:"sequencer.py:_tick"},
+ {id:"e1",from:"seq",to:"tools",label:"dispatch(tool, step_id)",desc:"Gọi công cụ cho từng bước, mỗi lần một bước.",src:"sequencer.py:_tick"},
+ {id:"e2",from:"tools",to:"plan",label:"set_mode(mode, duration, step_id)",prov:"S",desc:"Công cụ chuyển động đặt chế độ cho planner.",src:"tools.py:175-207"},
+ {id:"e3",from:"plan",to:"safe",label:"MotionCommand · 10 Hz",prov:"S",desc:"Planner gửi lệnh bánh (trái, phải, nguồn, thời hạn) qua safety.request.",src:"navigation.py:90"},
+ {id:"e4",from:"safe",to:"motors",label:"set_speeds(l, r) · 20 Hz",desc:"Xung điều khiển hai bánh sau khi qua kiểm tra an toàn; watchdog dừng khi hết hạn lệnh.",src:"safety.py:_loop"},
+ {id:"e5",from:"plan",to:"seq",label:"StepCompleted, Blocked",prov:"S",desc:"Sự kiện hoàn tất bước và tình trạng bị chặn quay lại sequencer qua EventBus.",src:"navigation.py:117-149 · sequencer.py:51-54"},
+ {id:"f1",from:"world",to:"plan",label:"bins, đối tượng, hazard",prov:"S",desc:"Planner đọc các bin thoáng và mục tiêu.",src:"navigation.py:_compute"},
+ {id:"f2",from:"world",to:"safe",label:"validate()",desc:"validate(): độ tươi của perception, ngưỡng vật cản, e-stop, STUCK.",src:"safety.py:validate"},
+ {id:"f3",from:"world",to:"out_world",label:"giám sát an toàn",desc:"WorldState là đầu ra phục vụ theo dõi an toàn.",src:"runtime.py:status_payload"}
+];
+
+/* ============================================================================
+   BỐ CỤC
+   ========================================================================== */
+const SVGNS="http://www.w3.org/2000/svg";
+const FONT='Arial, "Liberation Sans", Helvetica, sans-serif', MONO='"Courier New","Liberation Mono",monospace';
+const cv=document.createElement("canvas").getContext("2d");
+function tw(t,f){cv.font=f;return cv.measureText(t).width;}
+function wrap(t,f,maxW){const out=[];String(t).split("\n").forEach(par=>{const ws=par.split(" ");let cur="";ws.forEach(w=>{const tt=cur?cur+" "+w:w;if(tw(tt,f)<=maxW||!cur)cur=tt;else{out.push(cur);cur=w;}});out.push(cur);});return out;}
+const G={}; NODES.forEach(n=>G[n.id]=n);
+
+const F_T="bold 13.5px "+FONT, F_S="italic 11px "+FONT, F_L="10.5px "+FONT, F_B="bold 10.5px "+FONT, F_M="10.5px "+MONO;
+function measure(n,isEval){
+  const pad=12, badge=isEval?0:32, inner=n.w-2*pad;
+  let y=pad; const items=[];
+  wrap(n.title,F_T,inner-badge).forEach(l=>{items.push({k:"t",y:y+11,s:l});y+=17;});
+  if(n.sub){y+=1;wrap(n.sub,F_S,inner).forEach(l=>{items.push({k:"s",y:y+10,s:l});y+=14;});}
+  if(n.lines&&n.lines.length){y+=6;n.lines.forEach(t=>{wrap(t,isEval?F_L:F_M,inner).forEach(l=>{items.push({k:isEval?"l":"m",y:y+10,s:l,b:isEval});y+=isEval?13.5:13;});});}
+  if(n.blocks){y+=6;n.blocks.forEach(b=>{
+    const bw=inner, ip=6; let by=y; const hl=wrap(b.h,F_B,bw-2*ip), tl=wrap(b.t,F_L,bw-2*ip);
+    const bh=ip*2+hl.length*13.5+tl.length*13.5-0; const bi={k:"blk",y:by,h:bh,lines:[]};
+    let ly=by+ip; hl.forEach(l=>{bi.lines.push({y:ly+10,s:l,b:1});ly+=13.5;}); tl.forEach(l=>{bi.lines.push({y:ly+10,s:l});ly+=13.5;});
+    items.push(bi); y+=bh+5;});y-=0;}
+  n.items=items; n.h=n.fixedH||Math.ceil(y+pad-(n.blocks?5:0)+(n.lines&&!n.blocks?0:0));
+  return n;
+}
+NODES.forEach(n=>measure(n,false));
+
+/* vị trí */
+const C=[40,360,720,1090,1470,1850,2210];
+G.in_audio.x=C[0];G.in_cam.x=C[0];G.in_batt.x=C[0];
+G.asr.x=C[1];G.yolo.x=C[1];G.haz.x=C[1];G.vis.x=C[1];
+G.nlp.x=C[2];G.world.x=C[2];
+G.dec.x=C[3];G.qa.x=C[3];
+G.seq.x=C[4];G.kin.x=C[4];
+G.tools.x=C[5];G.plan.x=C[5];G.safe.x=C[5];
+G.motors.x=C[6];G.out_world.x=C[6];
+const y0=132;
+G.asr.y=y0; G.nlp.y=y0;
+G.in_audio.y=G.asr.y+Math.min(G.asr.h,G.nlp.h)/2-G.in_audio.h/2;
+const Va=Math.max(G.asr.y+G.asr.h,G.nlp.y+G.nlp.h);
+G.yolo.y=Va+58; G.haz.y=G.yolo.y+G.yolo.h+36; G.vis.y=G.haz.y+G.haz.h+36;
+G.in_cam.y=G.haz.y+G.haz.h/2-G.in_cam.h/2;
+G.in_batt.y=G.vis.y+G.vis.h-G.in_batt.h;
+G.world.y=G.yolo.y; G.world.h=G.vis.y+G.vis.h-G.yolo.y;
+G.dec.y=y0+92; G.qa.y=G.dec.y+G.dec.h+104;
+G.seq.y=y0+22; G.kin.y=G.seq.y+G.seq.h+46;
+G.tools.y=y0; G.plan.y=G.tools.y+G.tools.h+44; G.safe.y=G.plan.y+G.plan.h+44;
+G.motors.y=G.safe.y+G.safe.h/2-G.motors.h/2; G.out_world.y=G.motors.y+G.motors.h+88;
+NODES.forEach(n=>{n.cx=n.x+n.w/2;n.cy=n.y+n.h/2;n.r=n.x+n.w;n.b=n.y+n.h;});
+const Vb=Math.max(...NODES.map(n=>n.b));
+const stageHdr=[["I. Thu nhận",0,0],["II. Mô hình nhận thức & ngôn ngữ",1,1],["III. Trạng thái",2,2],["IV. Ra quyết định",3,3],["V. Điều phối",4,4],["VI. Điều khiển & an toàn",5,5],["VII. Đầu ra",6,6]];
+const colX0=c=>C[c]-20, colW=c=>[250,300,300,300,320,300,260][c];
+
+/* đánh giá */
+const EY0=Vb+118; const EW=292, EG=22, EX=i=>40+i*(EW+EG);
+const evNodes=[], dNodes=[];
+EVALS.forEach((e,i)=>{
+  const d=Object.assign({id:"D"+(i+1),type:"data",w:EW,x:EX(i),eid:e.id},e.data); measure(d,true); dNodes.push(d);
+  const v={id:e.id,type:"eval",w:EW,x:EX(i),prov:e.prov,title:e.title,lines:e.lines,desc:e.desc,metrics:e.metrics,tgt:e.tgt,facts:e.facts};measure(v,true);evNodes.push(v);
+});
+const Dh=Math.max(...dNodes.map(n=>n.h)), Eh=Math.max(...evNodes.map(n=>n.h));
+dNodes.forEach(n=>{n.y=EY0+34;n.h=Dh;n.cx=n.x+n.w/2;n.b=n.y+n.h;n.r=n.x+n.w;n.cy=n.y+n.h/2;});
+evNodes.forEach(n=>{n.y=EY0+34+Dh+34;n.h=Eh;n.cx=n.x+n.w/2;n.b=n.y+n.h;n.r=n.x+n.w;n.cy=n.y+n.h/2;});
+const lim={id:"E8",type:"eval",w:7*EW+6*EG,x:40,prov:"P",title:LIMITS.title,lines:LIMITS.lines,desc:LIMITS.desc,metrics:LIMITS.metrics,tgt:LIMITS.tgt};measure(lim,true);
+lim.y=evNodes[0].y+Eh+26;lim.cx=lim.x+lim.w/2;lim.b=lim.y+lim.h;lim.r=lim.x+lim.w;lim.cy=lim.y+lim.h/2;
+const ALL=[...NODES,...dNodes,...evNodes,lim]; const BYID={}; ALL.forEach(n=>BYID[n.id]=n);
+const LEGY=lim.b+34, W=C[6]+220+40, H=LEGY+104;
+
+/* ---------- định tuyến cạnh (trực giao, toạ độ tuyệt đối) ---------- */
+const L1=Vb+24, L2=Vb+48;
+const P=(id,s,t=.5)=>{const n=BYID[id];return s==="l"?[n.x,n.y+n.h*t]:s==="r"?[n.r,n.y+n.h*t]:s==="t"?[n.x+n.w*t,n.y]:[n.x+n.w*t,n.b];};
+const ROUTES={
+ a1:()=>[[G.in_audio.r,G.asr.cy],[G.asr.x,G.asr.cy]],
+ a2:()=>[[G.asr.r,G.asr.cy],[G.nlp.x,G.asr.cy]],
+ a3:()=>{const y=G.dec.y+34;return [[G.nlp.r,y],[G.dec.x,y]];},
+ a4:()=>{const y=G.seq.y+30;return [[G.nlp.r,y],[G.seq.x,y]];},
+ a5:()=>{const x=G.nlp.cx+40,yt=y0-22;return [[x,G.nlp.y],[x,yt],[G.tools.cx,yt],[G.tools.cx,G.tools.y]];},
+ c1:()=>{const a=P("in_cam","r",.14),b=[G.yolo.x,G.yolo.cy],mx=G.in_cam.r+60;return [a,[mx,a[1]],[mx,b[1]],b];},
+ c2:()=>[[G.in_cam.r,G.haz.cy],[G.haz.x,G.haz.cy]],
+ c3:()=>{const a=P("in_cam","r",.86),b=[G.vis.x,G.vis.cy],mx=G.in_cam.r+30;return [a,[mx,a[1]],[mx,b[1]],b];},
+ c4:()=>{const x=G.yolo.x+G.yolo.w*.5;return [[x,G.yolo.b],[x,G.haz.y]];},
+ c5:()=>[[G.yolo.r,G.yolo.cy],[G.world.x,G.yolo.cy]],
+ c6:()=>[[G.haz.r,G.haz.cy],[G.world.x,G.haz.cy]],
+ c7:()=>[[G.vis.r,G.vis.cy],[G.world.x,G.vis.cy]],
+ c8:()=>{const a=[G.in_batt.cx,G.in_batt.b],xb=G.world.x+34;return [a,[a[0],L1],[xb,L1],[xb,G.world.b]];},
+ d1:()=>{const a=[G.world.r,G.world.y+28],b=[G.dec.x,G.dec.b-30],mx=G.world.r+60;return [a,[mx,a[1]],[mx,b[1]],b];},
+ d2:()=>{const a=[G.dec.r,G.dec.y+G.dec.h*.34],b=[G.seq.x,G.seq.y+G.seq.h*.34],mx=G.dec.r+30;return [a,[mx,a[1]],[mx,b[1]],b];},
+ d3:()=>{const a=[G.seq.x,G.seq.y+G.seq.h*.62],b=[G.dec.r,G.dec.y+G.dec.h*.7],mx=G.dec.r+60;return [a,[mx,a[1]],[mx,b[1]],b];},
+ d4:()=>{const x=G.dec.cx;return [[x,G.dec.b],[x,G.qa.y]];},
+ d5:()=>{const yc=G.dec.b+52,b=[G.seq.x,G.seq.b-26],mx=G.dec.r+85;return [[G.world.r,yc],[mx,yc],[mx,b[1]],b];},
+ d6:()=>{const yk=G.qa.b+34,b=[G.kin.x,G.kin.y+G.kin.h*.55],mx=G.dec.r+105;return [[G.world.r,yk],[mx,yk],[mx,b[1]],b];},
+ d7:()=>{const x=G.kin.cx;return [[x,G.kin.y],[x,G.seq.b]];},
+ e1:()=>[[G.seq.r,G.tools.cy],[G.tools.x,G.tools.cy]],
+ e2:()=>{const x=G.tools.cx;return [[x,G.tools.b],[x,G.plan.y]];},
+ e3:()=>{const x=G.plan.cx;return [[x,G.plan.b],[x,G.safe.y]];},
+ e4:()=>[[G.safe.r,G.safe.cy],[G.motors.x,G.safe.cy]],
+ e5:()=>{const a=[G.plan.x,G.plan.cy],b=[G.seq.r,G.seq.y+G.seq.h*.78],mx=G.seq.r+35;return [a,[mx,a[1]],[mx,b[1]],b];},
+ f1:()=>{const xs=G.world.x+90,mx=G.seq.r+65,yb=G.plan.y+G.plan.h*.8;return [[xs,G.world.b],[xs,L2],[mx,L2],[mx,yb],[G.plan.x,yb]];},
+ f2:()=>{const mx=G.seq.r+65,y=G.safe.cy;return [[mx,y],[G.safe.x,y]];},
+ f3:()=>{const xs=G.world.x+200,xo=G.out_world.cx;return [[xs,G.world.b],[xs,L1],[xo,L1],[xo,G.out_world.b]];}
+};
+EDGES.forEach(e=>{e.pts=ROUTES[e.id]();e.a=BYID[e.from];e.b=BYID[e.to];});
+/* nhãn: chọn đoạn dài nhất, trừ khi chỉ định */
+const LAB={a3:{dy:-6},a4:{x:()=>G.dec.cx,dy:-8},a5:{seg:1,dy:14},c1:{seg:2,dy:-6},c2:{dy:-6},c3:{seg:2,dy:-6},c4:{dx:8,dy:3,anchor:"start"},d1:{seg:2,dy:-6},d2:{seg:2,dy:-6},d3:{seg:0,dy:-6},d4:{dx:8,dy:3,anchor:"start"},d5:{seg:0,dx:-150,dy:-6},d6:{seg:0,dx:-150,dy:-6},d7:{dx:8,dy:3,anchor:"start"},e1:{dy:-6},e2:{dx:8,dy:3,anchor:"start"},e3:{dx:8,dy:3,anchor:"start"},e4:{dy:-6},e5:{seg:0,dy:-6},f1:{seg:1,dy:-6},f2:{dy:-6},f3:{seg:1,dy:-6},a1:{dy:-6},a2:{dy:-6},c5:{dy:-6},c6:{dy:-6},c7:{dy:-6},c8:{seg:1,dy:-6}};
+const LABW={a1:100,a2:90,a3:100,a4:300,a5:270,c1:55,c2:100,c3:68,c4:100,c5:92,c6:94,c7:92,c8:190,d1:60,d2:100,d3:66,d4:90,d5:170,d6:60,d7:110,e1:96,e2:150,e3:110,e4:100,e5:62,f1:130,f2:60,f3:120}
+
+/* ============================================================================
+   VẼ
+   ========================================================================== */
+const svg=document.getElementById("fig"), stage=document.getElementById("stage"), panel=document.getElementById("panel");
+const el=(t,a,p)=>{const e=document.createElementNS(SVGNS,t);for(const k in a||{})e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;};
+let vp, view={x:0,y:0,k:1}, state={sel:null,type:null,onlyP:false}, nodeEls={}, edgeEls={};
+
+function roundedPath(pts,R=7){
+  let d="M"+pts[0][0]+","+pts[0][1];
+  for(let i=1;i<pts.length-1;i++){const p0=pts[i-1],p1=pts[i],p2=pts[i+1];
+    const l1=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),l2=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]);const r=Math.min(R,l1/2,l2/2);
+    if(r<1){d+=" L"+p1[0]+","+p1[1];continue;}
+    const a=[p1[0]+(p0[0]-p1[0])*r/l1,p1[1]+(p0[1]-p1[1])*r/l1],b=[p1[0]+(p2[0]-p1[0])*r/l2,p1[1]+(p2[1]-p1[1])*r/l2];
+    d+=" L"+a[0]+","+a[1]+" Q"+p1[0]+","+p1[1]+" "+b[0]+","+b[1];}
+  const z=pts[pts.length-1];return d+" L"+z[0]+","+z[1];
+}
+
+function draw(){
+  svg.innerHTML=""; nodeEls={};edgeEls={};
+  svg.setAttribute("viewBox","0 0 "+W+" "+H);
+  const defs=el("defs",{},svg);
+  const mk=(id,col)=>{const m=el("marker",{id,viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7.5",markerHeight:"7.5",orient:"auto",markerUnits:"userSpaceOnUse"},defs);el("path",{d:"M0,0.8 L10,5 L0,9.2 z",fill:col},m);};
+  mk("ah","#222");mk("ahb","#7a2e8a");
+  const pt=el("pattern",{id:"hatch",width:"6",height:"6",patternUnits:"userSpaceOnUse",patternTransform:"rotate(45)"},defs);
+  el("rect",{width:6,height:6,fill:TYPES.hw.fill},pt);el("line",{x1:0,y1:0,x2:0,y2:6,stroke:"#b4b9c1","stroke-width":2},pt);
+  vp=el("g",{id:"vp"},svg);
+  el("rect",{x:0,y:0,width:W,height:H,fill:"#fff"},vp);
+  /* cột giai đoạn */
+  stageHdr.forEach(([t,c0,c1],i)=>{
+    const x=colX0(c0),w=colW(c0);
+    el("rect",{x,y:58,width:w,height:Vb+80-58,fill:i%2?"#fbfbfc":"#f6f7f9",stroke:"#e4e6ea","stroke-width":1},vp);
+    const tx=el("text",{x:x+w/2,y:80,"text-anchor":"middle","font-size":12.5,"font-weight":700,fill:"#222"},vp);tx.textContent=t;
+  });
+  el("text",{x:20,y:34,"font-size":16,"font-weight":700,fill:"#111"},vp).textContent="Hệ thống điều khiển JetBot bằng giọng nói tiếng Việt và thị giác máy tính — pipeline xoay quanh mô hình ra quyết định";
+  /* nhánh */
+  const br=(txt,y,x)=>{el("text",{x,y,"font-size":10.5,"font-weight":700,fill:"#7d8594","letter-spacing":1.2},vp).textContent=txt;};
+  br("NHÁNH ÂM THANH",y0-12,C[0]);br("NHÁNH THỊ GIÁC",G.yolo.y-14,C[0]);
+  /* đường phân cách đánh giá */
+  const ey=EY0-12;
+  el("line",{x1:20,y1:ey,x2:W-20,y2:ey,stroke:"#9aa2b1","stroke-width":1.2,"stroke-dasharray":"2 5"},vp);
+  el("text",{x:30,y:ey+19,"font-size":13,"font-weight":700,fill:"#0e7c86"},vp).textContent="VIII. Dữ liệu kiểm thử và đánh giá";
+  /* cạnh */
+  const gE=el("g",{},vp),gN=el("g",{},vp),gL=el("g",{},vp);
+  EDGES.forEach(e=>{
+    const b=e.kind==="b";
+    const g=el("g",{class:"edge","data-id":e.id},gE);
+    const d=roundedPath(e.pts);
+    el("path",{class:"ln",d,fill:"none",stroke:b?"#7a2e8a":"#222","stroke-width":1.6,"stroke-dasharray":b?"6 4":"","marker-end":"url(#"+(b?"ahb":"ah")+")"},g);
+    el("path",{class:"hit",d},g);
+    g.addEventListener("click",ev=>{ev.stopPropagation();select("edge",e.id);});
+    /* nhãn */
+    const o=LAB[e.id]||{};let segs=e.pts.slice(0,-1).map((p,i)=>({i,l:Math.hypot(e.pts[i+1][0]-p[0],e.pts[i+1][1]-p[1])}));
+    let si=o.seg!=null?o.seg:segs.reduce((a,s)=>s.l>a.l?s:a,segs[0]).i;
+    const p0=e.pts[si],p1=e.pts[si+1];let lx=(p0[0]+p1[0])/2+(o.dx||0),ly=(p0[1]+p1[1])/2+(o.dy||0);
+    if(o.x)lx=o.x()+(o.dx||0);
+    const lg=el("g",{class:"elab","data-id":e.id,"pointer-events":"none"},gL);
+    const lines=wrap(e.label,"italic 10.5px "+FONT,LABW[e.id]||150);
+    const lh=12.5;const up=!(o.anchor==="start");lines.forEach((t,i)=>{const tx=el("text",{x:lx,y:up?ly-(lines.length-1-i)*lh:ly+(i-(lines.length-1)/2)*lh,"text-anchor":o.anchor||"middle","font-size":10.5,"font-style":"italic",fill:b?"#5b1f69":"#111","stroke":"#fff","stroke-width":3.6,"paint-order":"stroke","stroke-linejoin":"round"},lg);tx.textContent=t;});
+    edgeEls[e.id]={g,lg};
+  });
+  /* nút chặn cho nhánh feedback */
+  /* nốt giao */
+  el("circle",{cx:G.seq.r+65,cy:G.safe.cy,r:3.2,fill:"#222"},gE);
+  /* nút */
+  ALL.forEach(n=>drawNode(n,gN));
+  legend();
+  stats();
+}
+
+function drawNode(n,parent){
+  const T=TYPES[n.type];
+  const g=el("g",{class:"node","data-id":n.id,transform:`translate(${n.x},${n.y})`},parent);
+  const w=n.w,h=n.h;
+  const sk=14;
+  if(n.type==="data"){ el("path",{d:`M${sk},0 L${w},0 L${w-sk},${h} L0,${h} Z`,fill:T.fill,stroke:T.stroke,"stroke-width":1.5,"stroke-linejoin":"round"},g); }
+  else if(n.type==="model"){ el("rect",{width:w,height:h,rx:9,fill:T.fill,stroke:T.stroke,"stroke-width":2.4,"stroke-dasharray":n.dashed?"7 4":""},g); el("rect",{x:4,y:4,width:w-8,height:h-8,rx:6,fill:"none",stroke:T.stroke,"stroke-width":.9,"stroke-dasharray":n.dashed?"7 4":""},g); }
+  else if(n.type==="prep"){ el("rect",{width:w,height:h,rx:3,fill:T.fill,stroke:T.stroke,"stroke-width":1.5,"stroke-dasharray":"7 3"},g); }
+  else if(n.type==="algo"){ el("rect",{width:w,height:h,rx:3,fill:T.fill,stroke:T.stroke,"stroke-width":1.6},g); }
+  else if(n.type==="state"){ el("rect",{width:w,height:h,rx:6,fill:T.fill,stroke:T.stroke,"stroke-width":1.8},g); el("rect",{width:w,height:7,rx:3,fill:T.stroke,opacity:.85},g); }
+  else if(n.type==="orch"){ el("rect",{width:w,height:h,rx:12,fill:T.fill,stroke:T.stroke,"stroke-width":1.8},g); }
+  else if(n.type==="ctl"){ el("rect",{width:w,height:h,rx:3,fill:T.fill,stroke:T.stroke,"stroke-width":2.1},g); el("rect",{width:5,height:h,fill:T.stroke},g); }
+  else if(n.type==="hw"){ el("rect",{width:w,height:h,rx:3,fill:"url(#hatch)",stroke:T.stroke,"stroke-width":1.6},g); el("rect",{x:6,y:6,width:w-12,height:h-12,rx:2,fill:"#f3f4f6",stroke:"none"},g); }
+  else if(n.type==="eval"){ el("rect",{width:w,height:h,rx:8,fill:T.fill,stroke:T.stroke,"stroke-width":1.6,"stroke-dasharray":"6 3"},g); }
+  const ring=el("rect",{class:"ring",x:-5,y:-5,width:w+10,height:h+10,rx:10,fill:"none",stroke:"#e2530c","stroke-width":2.6},g);
+  /* nội dung */
+  const ox=(n.type==="data"?sk*.6:0)+(n.type==="ctl"?4:0);
+  (n.items||[]).forEach(it=>{
+    if(it.k==="t") el("text",{x:12+ox,y:it.y,"font-size":13.5,"font-weight":700,fill:"#111"},g).textContent=it.s;
+    else if(it.k==="s") el("text",{x:12+ox,y:it.y,"font-size":11,"font-style":"italic",fill:"#3d4350"},g).textContent=it.s;
+    else if(it.k==="m") el("text",{x:12+ox,y:it.y,"font-size":10.5,"font-family":MONO,fill:"#222"},g).textContent=it.s;
+    else if(it.k==="l") el("text",{x:12+ox,y:it.y,"font-size":10.5,fill:"#222"},g).textContent="• "+it.s;
+    else if(it.k==="blk"){
+      el("rect",{x:9+ox,y:it.y,width:w-18-ox,height:it.h,rx:3,fill:"#ffffff",opacity:.78,stroke:T.stroke,"stroke-width":.7},g);
+      it.lines.forEach(l=>el("text",{x:15+ox,y:l.y,"font-size":10.5,"font-weight":l.b?700:400,fill:"#1a1a1a"},g).textContent=l.s);
+    }
+  });
+  /* huy hiệu nguồn */
+  if(n.prov&&n.type!=="eval"||n.prov&&n.type==="eval"){
+    const P_=n.prov==="P";const bx=n.type==="eval"?w-18:w-17;
+    el("circle",{cx:bx,cy:15,r:9,fill:P_?"#111":"#fff",stroke:"#111","stroke-width":1.3},g);
+    el("text",{x:bx,y:19,"text-anchor":"middle","font-size":11,"font-weight":700,fill:P_?"#fff":"#111"},g).textContent=n.prov;
+  }
+  /* chip E# */
+  if(n.evals){ let cx=w-12; n.evals.slice().reverse().forEach(ev=>{const cw=24;cx-=cw;const c=el("g",{class:"echip","data-ev":ev,transform:`translate(${cx},${h-17})`},g);
+     el("rect",{width:cw,height:14,rx:7,fill:"#e3f5f6",stroke:"#0e7c86","stroke-width":1},c);el("text",{x:cw/2,y:10.5,"text-anchor":"middle","font-size":9.5,"font-weight":700,fill:"#0e7c86"},c).textContent=ev;cx-=3;
+     c.addEventListener("click",e=>{e.stopPropagation();select("node",ev);});}); }
+  g.addEventListener("click",ev=>{ev.stopPropagation();select("node",n.id);});
+  nodeEls[n.id]=g;
+}
+
+function legend(){
+  const g=el("g",{},vp); const y=LEGY, x0=40;
+  el("rect",{x:20,y:y-22,width:W-40,height:96,rx:6,fill:"#fff",stroke:"#c9ccd2"},g);
+  el("text",{x:34,y:y-4,"font-size":11.5,"font-weight":700,fill:"#222"},g).textContent="Chú giải";
+  const items=Object.keys(TYPES); let x=x0+58;
+  items.forEach(k=>{const T=TYPES[k];const gg=el("g",{transform:`translate(${x},${y-14})`},g);
+    if(k==="data")el("path",{d:"M5,0 L36,0 L31,18 L0,18 Z",fill:T.fill,stroke:T.stroke,"stroke-width":1.3},gg);
+    else if(k==="model"){el("rect",{width:34,height:18,rx:5,fill:T.fill,stroke:T.stroke,"stroke-width":2},gg);el("rect",{x:3,y:3,width:28,height:12,rx:3,fill:"none",stroke:T.stroke,"stroke-width":.8},gg);}
+    else if(k==="prep")el("rect",{width:34,height:18,rx:2,fill:T.fill,stroke:T.stroke,"stroke-width":1.3,"stroke-dasharray":"5 2"},gg);
+    else if(k==="algo")el("rect",{width:34,height:18,rx:2,fill:T.fill,stroke:T.stroke,"stroke-width":1.4},gg);
+    else if(k==="state"){el("rect",{width:34,height:18,rx:4,fill:T.fill,stroke:T.stroke,"stroke-width":1.5},gg);el("rect",{width:34,height:5,rx:2,fill:T.stroke},gg);}
+    else if(k==="orch")el("rect",{width:34,height:18,rx:8,fill:T.fill,stroke:T.stroke,"stroke-width":1.5},gg);
+    else if(k==="ctl"){el("rect",{width:34,height:18,rx:2,fill:T.fill,stroke:T.stroke,"stroke-width":1.8},gg);el("rect",{width:4,height:18,fill:T.stroke},gg);}
+    else if(k==="hw"){el("rect",{width:34,height:18,rx:2,fill:"url(#hatch)",stroke:T.stroke,"stroke-width":1.4},gg);}
+    else el("rect",{width:34,height:18,rx:6,fill:T.fill,stroke:T.stroke,"stroke-width":1.3,"stroke-dasharray":"5 2"},gg);
+    const t=el("text",{x:42,y:13,"font-size":11,fill:"#222"},gg);t.textContent=T.n;x+=48+tw(T.n,"11px "+FONT)+22;});
+  /* dòng 2 */
+  const y2=y+30; let xx=x0+58;
+  const l1=el("g",{transform:`translate(${xx},${y2})`},g);el("path",{d:"M0,0 L40,0",stroke:"#222","stroke-width":1.6,"marker-end":"url(#ah)"},l1);
+  el("text",{x:48,y:4,"font-size":11,fill:"#222"},l1).textContent="luồng dữ liệu / lệnh";xx+=210;
+  const l2=el("g",{transform:`translate(${xx},${y2})`},g);el("path",{d:"M0,0 L40,0",stroke:"#7a2e8a","stroke-width":1.6,"stroke-dasharray":"6 4","marker-end":"url(#ahb)"},l2);
+  el("text",{x:48,y:4,"font-size":11,fill:"#222"},l2).textContent="phản hồi / tuỳ chọn";xx+=200;
+  const b1=el("g",{transform:`translate(${xx},${y2})`},g);el("circle",{cx:0,cy:0,r:9,fill:"#111"},b1);el("text",{x:0,y:4,"text-anchor":"middle","font-size":11,"font-weight":700,fill:"#fff"},b1).textContent="P";
+  el("text",{x:16,y:4,"font-size":11,fill:"#222"},b1).textContent="nêu trong paper";xx+=160;
+  const b2=el("g",{transform:`translate(${xx},${y2})`},g);el("circle",{cx:0,cy:0,r:9,fill:"#fff",stroke:"#111","stroke-width":1.3},b2);el("text",{x:0,y:4,"text-anchor":"middle","font-size":11,"font-weight":700,fill:"#111"},b2).textContent="S";
+  el("text",{x:16,y:4,"font-size":11,fill:"#222"},b2).textContent="chỉ có trong spec / báo cáo triển khai";xx+=290;
+  const b3=el("g",{transform:`translate(${xx},${y2-7})`},g);el("rect",{width:24,height:14,rx:7,fill:"#e3f5f6",stroke:"#0e7c86"},b3);el("text",{x:12,y:10.5,"text-anchor":"middle","font-size":9.5,"font-weight":700,fill:"#0e7c86"},b3).textContent="E3";
+  el("text",{x:32,y:11,"font-size":11,fill:"#222"},b3).textContent="liên kết tới phần đánh giá (mục VIII)";
+}
+function stats(){}
+
+/* ============================================================================
+   TƯƠNG TÁC
+   ========================================================================== */
+function neighbors(id){const ns=new Set([id]),es=new Set();EDGES.forEach(e=>{if(e.from===id||e.to===id){es.add(e.id);ns.add(e.from);ns.add(e.to);}});return {ns,es};}
+function related(id){const n=BYID[id];const ns=new Set([id]);
+  if(n&&n.tgt){ if(n.tgt[0]==="*")NODES.forEach(x=>ns.add(x.id)); else n.tgt.forEach(t=>ns.add(t)); }
+  /* eval ↔ data */
+  const ev=evNodes.find(e=>e.id===id);if(ev){ns.add("D"+(evNodes.indexOf(ev)+1));}
+  const d=dNodes.find(x=>x.id===id);if(d){ns.add(d.eid);const e2=BYID[d.eid];(e2.tgt||[]).forEach(t=>t==="*"?NODES.forEach(x=>ns.add(x.id)):ns.add(t));}
+  if(n&&n.evals)n.evals.forEach(e=>{ns.add(e);const ee=BYID[e];ns.add("D"+(evNodes.indexOf(ee)+1));});
+  if(id==="E8"){} return ns;}
+function apply(){
+  let ns=null,es=null;
+  if(state.type==="node"){const n=BYID[state.sel];
+    if(n&&(n.type==="eval"||n.type==="data"&&n.eid)){ns=related(state.sel);es=new Set();}
+    else{const nb=neighbors(state.sel);ns=nb.ns;es=nb.es;if(n.evals)n.evals.forEach(e=>{ns.add(e);ns.add("D"+(evNodes.indexOf(BYID[e])+1));});}}
+  else if(state.type==="edge"){const e=EDGES.find(x=>x.id===state.sel);ns=new Set([e.from,e.to]);es=new Set([e.id]);}
+  for(const id in nodeEls){const g=nodeEls[id];const n=BYID[id];
+    let dim=ns&&!ns.has(id); if(state.onlyP&&n.prov==="S")dim=true;
+    g.classList.toggle("dim",!!dim);g.classList.toggle("sel",state.type==="node"&&state.sel===id);}
+  EDGES.forEach(e=>{const o=edgeEls[e.id];let dim=es?!es.has(e.id):false; if(state.onlyP&&(e.prov==="S"||BYID[e.from].prov==="S"||BYID[e.to].prov==="S"))dim=true;
+    o.g.classList.toggle("dim",dim);o.lg.classList.toggle("dim",dim);});
+  /* đường nối đánh giá */
+  document.querySelectorAll(".rel").forEach(x=>x.remove());
+  if(state.type==="node"){const n=BYID[state.sel];
+    const mk=(a,b)=>{const p=el("path",{class:"rel",d:`M${a.cx},${a.y} C${a.cx},${a.y-80} ${b.cx},${b.b+80} ${b.cx},${b.b}`,fill:"none",stroke:"#0e7c86","stroke-width":1.6,"stroke-dasharray":"2 4","marker-end":"url(#ah)","pointer-events":"none"},vp);};
+    if(n.type==="eval"){(n.tgt[0]==="*"?NODES.filter(x=>["asr","nlp","yolo","haz","vis","world","dec","seq","kin","tools","plan","safe"].includes(x.id)):n.tgt.map(t=>BYID[t])).forEach(t=>mk(n,t));}
+    if(n.evals)n.evals.forEach(e=>{/* từ khối tới E: kẻ mũi tên ngược */ const ev=BYID[e];const p=el("path",{class:"rel",d:`M${n.cx},${n.b} C${n.cx},${n.b+80} ${ev.cx},${ev.y-80} ${ev.cx},${ev.y}`,fill:"none",stroke:"#0e7c86","stroke-width":1.4,"stroke-dasharray":"2 4","pointer-events":"none"},vp);});
+  }
+}
+function select(type,id){state.type=type;state.sel=id;apply();openPanel(type,id);}
+function clearSel(){state.type=null;state.sel=null;apply();panel.classList.add("closed");}
+
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function openPanel(type,id){
+  let h='<button class="btn x" id="px">✕</button><div class="in">';
+  if(type==="node"){
+    const n=BYID[id]; const T=TYPES[n.type];
+    h+=`<h2>${esc(n.title)}</h2>`; if(n.sub)h+=`<div class="sub">${esc(n.sub)}</div>`;
+    h+=`<div class="chips"><span class="chip" style="border-color:${T.stroke};background:${T.fill}">${T.n}</span>`;
+    if(n.prov)h+=`<span class="chip ${n.prov==="P"?"P":""}">${n.prov==="P"?"P · nêu trong paper":"S · chỉ có trong spec / báo cáo triển khai"}</span>`;
+    (n.evals||[]).forEach(e=>h+=`<span class="chip E">${e}</span>`);h+='</div>';
+    if(n.desc)h+=`<p>${esc(n.desc)}</p>`;
+    if(n.blocks)h+=`<h3>Cấu trúc bên trong</h3><ul>`+n.blocks.map(b=>`<li><b>${esc(b.h)}</b> — ${esc(b.t)}</li>`).join("")+`</ul>`;
+    if(n.facts&&n.facts.length)h+=`<h3>Chi tiết kỹ thuật</h3><ul>`+n.facts.map(f=>typeof f==="string"?`<li>${esc(f)}</li>`:`<li class="s"><span class="tagS">S</span>${esc(f.t)}</li>`).join("")+`</ul>`;
+    if(n.eq)h+=`<h3>Công thức</h3>`+n.eq.map(q=>`<div class="eq"><span class="n">${q.n}</span>${q.h}</div><div class="eqcap">${esc(q.c)}</div>`).join("");
+    if(n.metrics)h+=`<h3>Số đo</h3><table class="m">`+n.metrics.map(m=>`<tr><td>${esc(m[0])}</td><td>${esc(m[1])}</td></tr>`).join("")+`</table>`;
+    if(n.refs)h+=`<h3>Tài liệu tham khảo</h3><ul>`+n.refs.map(r=>`<li>[${r}] ${esc(REFS[r])}</li>`).join("")+`</ul>`;
+    const out=EDGES.filter(e=>e.from===id),inn=EDGES.filter(e=>e.to===id);
+    if(out.length)h+=`<h3>Đầu ra</h3>`+out.map(e=>`<button class="edgeb" data-e="${e.id}"><b>→ ${esc(BYID[e.to].title)}</b><br>${esc(e.label)}</button>`).join("");
+    if(inn.length)h+=`<h3>Đầu vào</h3>`+inn.map(e=>`<button class="edgeb" data-e="${e.id}"><b>← ${esc(BYID[e.from].title)}</b><br>${esc(e.label)}</button>`).join("");
+    if(n.tgt){h+=`<h3>Đánh giá cho</h3>`+(n.tgt[0]==="*"?"<p>toàn bộ pipeline</p>":n.tgt.map(t=>`<button class="edgeb" data-n="${t}"><b>${esc(BYID[t].title)}</b></button>`).join(""));}
+    if(n.files&&n.files.length)h+=`<h3>Nguồn</h3><div>`+n.files.map(f=>`<div><code>${esc(f)}</code></div>`).join("")+`</div>`;
+  } else {
+    const e=EDGES.find(x=>x.id===id);
+    h+=`<h2>${esc(e.a.title)} → ${esc(e.b.title)}</h2><div class="sub">${esc(e.label)}</div>`;
+    h+=`<div class="chips"><span class="chip">${e.kind==="b"?"phản hồi / tuỳ chọn":"luồng dữ liệu / lệnh"}</span>`;
+    if(e.prov==="S"||e.a.prov==="S"||e.b.prov==="S")h+=`<span class="chip">S · có phần chỉ nêu trong spec</span>`;h+='</div>';
+    h+=`<p>${esc(e.desc||"")}</p>`;
+    if(e.src)h+=`<h3>Bằng chứng trong mã nguồn</h3><code>${esc(e.src)}</code>`;
+    h+=`<h3>Hai đầu</h3><button class="edgeb" data-n="${e.from}"><b>${esc(e.a.title)}</b><br>${esc(e.a.sub||"")}</button><button class="edgeb" data-n="${e.to}"><b>${esc(e.b.title)}</b><br>${esc(e.b.sub||"")}</button>`;
+  }
+  h+="</div>"; panel.innerHTML=h; panel.classList.remove("closed");
+  panel.querySelector("#px").onclick=clearSel;
+  panel.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>select("edge",b.dataset.e));
+  panel.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>select("node",b.dataset.n));
+  panel.scrollTop=0;
+}
+
+/* thu phóng / kéo */
+function setView(){vp.setAttribute("transform",`translate(${view.x},${view.y}) scale(${view.k})`);}
+function fit(){const r=stage.getBoundingClientRect(),pad=14;const k=Math.min((r.width-pad*2)/W,(r.height-pad*2)/H);view.k=Math.min(1.6,k);view.x=(r.width-W*view.k)/2;view.y=(r.height-H*view.k)/2;setView();}
+function zoomAt(f,cx,cy){const k=Math.max(.15,Math.min(5,view.k*f)),r=k/view.k;view.x=cx-(cx-view.x)*r;view.y=cy-(cy-view.y)*r;view.k=k;setView();}
+stage.addEventListener("wheel",e=>{e.preventDefault();const r=stage.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+const ptrs=new Map();let last=null,moved=false,pinch=0;
+stage.addEventListener("pointerdown",e=>{if(e.target.closest(".node")||e.target.closest(".hit"))return;stage.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});last={x:e.clientX,y:e.clientY};moved=false;stage.classList.add("drag");});
+stage.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const r=stage.getBoundingClientRect();if(pinch)zoomAt(d/pinch,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);pinch=d;moved=true;return;}
+  const dx=e.clientX-last.x,dy=e.clientY-last.y;if(Math.abs(dx)+Math.abs(dy)>2)moved=true;view.x+=dx;view.y+=dy;last={x:e.clientX,y:e.clientY};setView();});
+const endp=e=>{ptrs.delete(e.pointerId);pinch=0;if(!ptrs.size)stage.classList.remove("drag");};
+stage.addEventListener("pointerup",e=>{const m=moved;endp(e);if(!m&&!e.target.closest(".node")&&!e.target.closest(".hit"))clearSel();});
+stage.addEventListener("pointercancel",endp);
+document.getElementById("zin").onclick=()=>{const r=stage.getBoundingClientRect();zoomAt(1.25,r.width/2,r.height/2);};
+document.getElementById("zout").onclick=()=>{const r=stage.getBoundingClientRect();zoomAt(.8,r.width/2,r.height/2);};
+document.getElementById("fit").onclick=fit;
+document.getElementById("onlyP").onchange=e=>{state.onlyP=e.target.checked;apply();};
+window.addEventListener("resize",fit);
+window.addEventListener("keydown",e=>{if(e.key==="Escape")clearSel();if(e.key==="0")fit();});
+
+/* xuất SVG / PNG (trạng thái sạch: bỏ làm mờ, bỏ vòng chọn) */
+function cleanSVG(){
+  const c=svg.cloneNode(true);c.removeAttribute("id");
+  const v=c.querySelector("#vp");v.removeAttribute("transform");
+  c.querySelectorAll(".rel,.ring,.hit").forEach(x=>x.remove());
+  c.querySelectorAll(".dim").forEach(x=>x.classList.remove("dim"));
+  c.querySelectorAll(".elab").forEach(x=>x.removeAttribute("pointer-events"));
+  c.setAttribute("xmlns",SVGNS);c.setAttribute("width",W);c.setAttribute("height",H);c.setAttribute("viewBox","0 0 "+W+" "+H);
+  const st=document.createElementNS(SVGNS,"style");st.textContent="text{font-family:Arial,'Liberation Sans',Helvetica,sans-serif}";c.insertBefore(st,c.firstChild);
+  /* nhãn cạnh luôn hiển thị khi xuất */
+  c.querySelectorAll(".elab").forEach(x=>x.setAttribute("opacity",1));
+  return new XMLSerializer().serializeToString(c);
+}
+function download(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+document.getElementById("expSvg").onclick=()=>download(new Blob([cleanSVG()],{type:"image/svg+xml"}),"jetbot-pipeline-fig1.svg");
+function png(scale){const s=cleanSVG();const img=new Image();const url=URL.createObjectURL(new Blob([s],{type:"image/svg+xml;charset=utf-8"}));
+  img.onload=()=>{const cn=document.createElement("canvas");cn.width=W*scale;cn.height=H*scale;const x=cn.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,cn.width,cn.height);x.drawImage(img,0,0,cn.width,cn.height);URL.revokeObjectURL(url);cn.toBlob(b=>download(b,`jetbot-pipeline-fig1@${scale}x.png`),"image/png");};img.src=url;}
+document.getElementById("expPng2").onclick=()=>png(2);
+document.getElementById("expPng4").onclick=()=>png(4);
+
+document.getElementById("refs").innerHTML="<b>Tài liệu tham khảo:</b> "+Object.keys(REFS).map(k=>`[${k}] ${esc(REFS[k])}`).join(" &nbsp; ");
+draw(); fit(); apply();
+</script>
+</body>
+</html>

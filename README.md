@@ -16,6 +16,22 @@ python3 run.py
 
 ---
 
+## Sơ đồ pipeline
+
+![Tổng quan pipeline](docs/diagrams/pipeline-overview.png)
+
+Hai nhánh đầu vào (giọng nói → ChunkFormer → tiền xử lý cục bộ; camera → YOLOv4-Tiny + hazard/la bàn thị giác → WorldState) hội tụ tại mô hình ra quyết định `h2o-lightning-4b`. Chuỗi bước JSON do `ActionSequencer` thực thi từng bước, luôn qua chốt an toàn 20 Hz. Nét đứt là phản hồi tái quyết định khi bị chặn. Số teal là kết quả đo trên Jetson Nano 4 GB.
+
+Các bản tương tác (tải về rồi mở bằng trình duyệt; kéo/zoom, bấm khối để xem chi tiết, xuất SVG/PNG):
+
+| File | Nội dung |
+|---|---|
+| [`docs/diagrams/paper-overview.html`](docs/diagrams/paper-overview.html) | Tổng quan dùng cho paper (Hình 1), ít chữ |
+| [`docs/diagrams/paper-pipeline.html`](docs/diagrams/paper-pipeline.html) | Bản chi tiết: công thức, số đo, phần đánh giá E1–E8; khối **P** nêu trong paper, **S** chỉ có trong spec |
+| [`docs/diagrams/workspace-pipeline.html`](docs/diagrams/workspace-pipeline.html) | Kiến trúc mã nguồn theo module (CYJ + jetcog) |
+| [`pipeline-overview.svg`](docs/diagrams/pipeline-overview.svg) | Ảnh vector của Hình 1 |
+
+
 ## 1. Kiến trúc tổng quan
 
 ```
@@ -246,6 +262,6 @@ Chi tiết sâu hơn: `docs/architecture.md` (loops, safety, world vs memory), `
 | **v1.2** | Pipeline đa hành động: `sequencer.py` (event gate, preemption), decision gate qua LAN, ngữ nghĩa decision + vòng đời task | #4, phase #15 |
 | **v1.3** | Test live/audio bench, escape recovery theo occupancy + dry-run, whisper local (`scripts/setup_whisper.sh`, `run_whisper.sh`), ASR eval/stress, `.gitignore` | #12, #6, phase #16 |
 
-Tài liệu liên quan: `docs/decision-pipeline.md`, `docs/pipeline-dry-run.md`.
+Tài liệu liên quan: `docs/decision-pipeline.md`, `docs/pipeline-dry-run.md`, sơ đồ trong `docs/diagrams/`.
 
 Issue còn mở: #3 (HTTPS "Not secure"), #5 (R&D JEV-Omni / h2o-lightning-4b), #6 (xác nhận độ trễ ASR < 1s), #12 (nhận biết đứng yên/bị kẹt).

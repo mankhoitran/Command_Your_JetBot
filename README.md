@@ -235,3 +235,17 @@ CYJ/
 ```
 
 Chi tiết sâu hơn: `docs/architecture.md` (loops, safety, world vs memory), `docs/development.md` (chạy/test/debug), `docs/gap_analysis.md`, `docs/observability.md`, `docs/pipeline_audit.md`, `jetbot_construct.md` (spec gốc 38 mục).
+
+---
+
+## 8. Lịch sử phiên bản
+
+| Phiên bản | Nội dung | Issue |
+|---|---|---|
+| **v1.1** | ASR realtime (chunkformer) + chuẩn hóa lệnh tiếng Việt (`vn_normalizer.py`) | #6, phase #14 |
+| **v1.2** | Pipeline đa hành động: `sequencer.py` (event gate, preemption), decision gate qua LAN, ngữ nghĩa decision + vòng đời task | #4, phase #15 |
+| **v1.3** | Test live/audio bench, escape recovery theo occupancy + dry-run, whisper local (`scripts/setup_whisper.sh`, `run_whisper.sh`), ASR eval/stress, `.gitignore` | #12, #6, phase #16 |
+
+Tài liệu liên quan: `docs/decision-pipeline.md`, `docs/pipeline-dry-run.md`.
+
+Issue còn mở: #3 (HTTPS "Not secure"), #5 (R&D JEV-Omni / h2o-lightning-4b), #6 (xác nhận độ trễ ASR < 1s), #12 (nhận biết đứng yên/bị kẹt).

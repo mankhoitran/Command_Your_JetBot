@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JetBot · Workspace Pipeline</title>
+<style>
+:root{
+  --bg:#0a0e16; --bg2:#0f1521; --panel:#111827; --panel2:#161e2e; --line:#243044; --line2:#334155;
+  --text:#e6eaf2; --mut:#94a3b8; --dim:#64748b; --accent:#7dd3fc;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);overflow:hidden}
+#app{display:grid;grid-template-rows:auto 1fr;height:100%}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 16px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0f1623,#0b111b)}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand b{font-size:15px;letter-spacing:.2px}
+.brand span{font-size:12px;color:var(--mut)}
+.tabs{display:flex;gap:4px;background:#0a101a;border:1px solid var(--line);border-radius:10px;padding:3px}
+.tab{appearance:none;border:0;background:transparent;color:var(--mut);font:600 12px var(--sans);padding:6px 12px;border-radius:7px;cursor:pointer}
+.tab[aria-selected=true]{background:#1b2a42;color:#fff;box-shadow:inset 0 0 0 1px #2c4266}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{appearance:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#0c1220;color:var(--mut);font:600 11px var(--sans);padding:4px 9px;border-radius:999px;cursor:pointer;transition:.15s}
+.chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.chip:hover{color:#fff;border-color:var(--line2)}
+.chip.on{color:#fff;background:#18243a;border-color:#3b5378}
+.spacer{flex:1}
+.tools{display:flex;gap:6px;align-items:center}
+.btn{appearance:none;border:1px solid var(--line);background:#0c1220;color:var(--text);font:600 12px var(--sans);padding:5px 10px;border-radius:8px;cursor:pointer;min-width:30px}
+.btn:hover{border-color:var(--line2);background:#121b2d}
+.toggle{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);cursor:pointer;user-select:none}
+.toggle input{accent-color:#38bdf8}
+main{position:relative;min-height:0;display:flex}
+#stage{position:relative;flex:1;min-width:0;background:
+  radial-gradient(1200px 700px at 30% 10%,#101a2c 0,transparent 60%),
+  radial-gradient(900px 600px at 90% 90%,#0e1a22 0,transparent 55%),var(--bg);cursor:grab;touch-action:none}
+#stage.drag{cursor:grabbing}
+svg#svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#panel{width:392px;max-width:46vw;border-left:1px solid var(--line);background:var(--panel);overflow:auto;transition:width .2s,opacity .2s}
+#panel.closed{width:0;border:0;opacity:0;pointer-events:none}
+#panel .in{padding:16px 18px 40px}
+#panel h2{margin:0 0 4px;font-size:17px;line-height:1.25}
+#panel .sub{color:var(--mut);font-size:12.5px;margin-bottom:12px}
+#panel .meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+.tag{font:600 11px var(--mono);color:#cbd5e1;background:#0c1423;border:1px solid var(--line);padding:3px 7px;border-radius:6px}
+.tag.l{border-color:var(--c,#334155);color:var(--c,#cbd5e1)}
+#panel p{margin:0 0 12px;font-size:13px;line-height:1.55;color:#cfd7e6}
+#panel h3{margin:18px 0 8px;font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--dim)}
+#panel ul{margin:0;padding:0;list-style:none}
+#panel li{font-size:12.5px;line-height:1.5;color:#cfd7e6;padding:5px 0 5px 14px;position:relative;border-bottom:1px dashed #1c2638}
+#panel li:before{content:"";position:absolute;left:2px;top:12px;width:5px;height:5px;border-radius:50%;background:var(--c,#475569)}
+#panel code{font:12px var(--mono);color:#a5d8ff;background:#0b1220;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.edgeitem{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;background:#0d1524;border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin-bottom:6px;color:#cfd7e6;font:12px/1.4 var(--sans);cursor:pointer}
+.edgeitem:hover{border-color:#3b5378;background:#111c30}
+.edgeitem .dot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex:none}
+.edgeitem b{font:600 12px var(--mono);color:#e6eaf2}
+.edgeitem small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}
+.x{position:sticky;top:0;float:right;margin:10px 10px 0 0;z-index:3}
+#hint{position:absolute;left:14px;bottom:12px;font-size:11.5px;color:var(--dim);background:#0b111ccc;border:1px solid var(--line);padding:6px 10px;border-radius:8px;backdrop-filter:blur(4px);pointer-events:none}
+#legend{position:absolute;right:14px;bottom:12px;display:flex;flex-direction:column;gap:5px;background:#0b111ccc;border:1px solid var(--line);padding:9px 11px;border-radius:10px;font-size:11.5px;color:var(--mut);backdrop-filter:blur(4px);pointer-events:none}
+#legend .r{display:flex;align-items:center;gap:8px}
+#legend .sw{width:14px;height:8px;border-radius:2px}
+#note{position:absolute;right:14px;top:12px;max-width:560px;background:#0b111cdd;border:1px solid var(--line);padding:9px 12px;border-radius:10px;font-size:11.5px;line-height:1.5;color:var(--mut);backdrop-filter:blur(4px)}
+#note b{color:#cbd5e1}
+/* svg */
+.band{fill:#0d1420;stroke:#1a2436;stroke-width:1}
+.band-lab{fill:#4b5a72;font:700 11px var(--sans);letter-spacing:1.4px}
+.frame{fill:none;stroke:#2a3b57;stroke-width:1.4;stroke-dasharray:7 6}
+.frame-lab{fill:#7e93b3;font:700 11px var(--sans);letter-spacing:1px;paint-order:stroke;stroke:#0a0e16;stroke-width:7px;stroke-linejoin:round}
+.edge{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.44;transition:opacity .15s}
+.edge.dash{stroke-dasharray:5 5}
+.flowdots{fill:none;stroke-width:3.4;stroke-linecap:round;stroke-dasharray:.1 16;animation:flow 1.1s linear infinite;opacity:.95;pointer-events:none}
+.flowdots.rev{animation-direction:reverse}
+body.noanim .flowdots{animation:none;opacity:0}
+@keyframes flow{to{stroke-dashoffset:-16}}
+.hit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
+.elab rect{fill:#0a101a;stroke:#2c3d5a;stroke-width:1}
+.elab text{font:600 11px var(--mono);fill:#dbe4f3}
+.node{cursor:pointer;transition:opacity .15s}
+.node .box{fill:#121a29;stroke:#2a3a55;stroke-width:1.2;transition:stroke .15s,fill .15s}
+.node:hover .box{fill:#162135;stroke:var(--c)}
+.node.sel .box{stroke:var(--c);stroke-width:2.2;fill:#18253b;filter:drop-shadow(0 0 10px var(--cg))}
+.node .acc{fill:var(--c)}
+.node .t{fill:#f1f5fb;font:700 13px var(--mono)}
+.barlab text.t{fill:#f1f5fb;font:700 14px var(--mono)}
+.barlab text.s{fill:#9fb0c9;font:500 11px var(--sans)}
+.barlab text.g{fill:var(--c);font:700 10px var(--mono)}
+.barlab rect{fill:#10192a;fill-opacity:.94}
+.node .s{fill:#8fa0ba;font:500 11px var(--sans)}
+.node .g{fill:var(--c);font:700 10px var(--mono);opacity:.95}
+.node.ext .box{stroke-dasharray:4 3;fill:#0f1624}
+.node.bar .box{fill:#10192a;fill-opacity:.82}
+.node.bar .t{font-size:14px}
+.dim{opacity:.13}
+.edge.dim{opacity:.07}
+.hi{opacity:1!important}
+.edge.hi{stroke-width:2.4}
+.noteCard .box{fill:#111b2b;stroke:#3a4d6c;stroke-dasharray:3 3}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#243044;border-radius:6px}
+@media (max-width:900px){#note{display:none}#panel{position:absolute;right:0;top:0;bottom:0;max-width:88vw;z-index:5}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="brand"><b>JetBot · Workspace Pipeline</b><span id="srcline"></span></div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="tabs" id="levels" title="Group files into modules, or show every file"></div>
+  <div class="chips" id="chips"></div>
+  <div class="spacer"></div>
+  <div class="tools">
+    <label class="toggle"><input type="checkbox" id="anim" checked> animate flow</label>
+    <button class="btn" id="zin" title="Zoom in">+</button>
+    <button class="btn" id="zout" title="Zoom out">−</button>
+    <button class="btn" id="fit" title="Fit to screen">Fit</button>
+  </div>
+</header>
+<main>
+  <div id="stage">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive pipeline diagram"></svg>
+    <div id="legend"></div>
+    <div id="note"></div>
+    <div id="hint">Drag to pan · wheel / pinch to zoom · click a node or a line for details · pick a flow above to isolate it</div>
+  </div>
+  <aside id="panel" class="closed" aria-live="polite"></aside>
+</main>
+</div>
+
+<script>
+"use strict";
+/* ============================================================================
+   DATA — every node / edge below was read from the actual source tree.
+   CYJ  : Command_Your_JetBot @ master 9d09635 (tag v1.3.0)
+   jetcog: ./jetcog (edges generated from its real `from .. import` statements)
+   ========================================================================== */
+
+const LAYERS = {
+  ext:   {c:"#8b9bb4", n:"External / client"},
+  iface: {c:"#38bdf8", n:"Interface"},
+  cog:   {c:"#a78bfa", n:"Cognition (slow loop)"},
+  state: {c:"#fbbf24", n:"Shared state"},
+  ctl:   {c:"#4ade80", n:"Control (fast loops)"},
+  perc:  {c:"#2dd4bf", n:"Perception"},
+  obs:   {c:"#94a3b8", n:"Observability"},
+  hw:    {c:"#fb923c", n:"Hardware"},
+  proc:  {c:"#f472b6", n:"Process / composition"},
+  found: {c:"#38bdf8", n:"Foundation"},
+  world: {c:"#fbbf24", n:"World model"},
+  cam:   {c:"#2dd4bf", n:"Camera"},
+  evt:   {c:"#a78bfa", n:"Events"}
+};
+
+const FLOWS = {
+  voice:    {c:"#fbbf24", n:"Voice"},
+  cmd:      {c:"#38bdf8", n:"Typed / manual command"},
+  decision: {c:"#a78bfa", n:"Decision (LLM)"},
+  motion:   {c:"#4ade80", n:"Motion"},
+  safety:   {c:"#f87171", n:"Safety"},
+  perception:{c:"#2dd4bf", n:"Perception"},
+  video:    {c:"#f472b6", n:"Video"},
+  events:   {c:"#818cf8", n:"Event bus"},
+  state:    {c:"#cbd5e1", n:"Shared state"},
+  telemetry:{c:"#94a3b8", n:"Telemetry"},
+  settings: {c:"#fb923c", n:"Live settings"},
+  boot:     {c:"#e879f9", n:"Startup / composition"},
+  imports:  {c:"#7dd3fc", n:"Import / dependency"}
+};
+
+/* ---------- helpers to keep the data compact ---------- */
+const N = (id,col,row,layer,title,sub,tag,o) => Object.assign({id,col,row,layer,title,sub,tag:tag||"",kind:"mod"},o||{});
+const E = (id,from,to,flows,label,o) => Object.assign({id,from,to,flows:[].concat(flows),label},o||{});
+
+/* ===================== GRAPH 1 : Command_Your_JetBot ===================== */
+const CYJ = {
+  key:"cyj",
+  title:"CYJ runtime",
+  source:"Command_Your_JetBot @ master 9d09635 (v1.3.0) · 9.9k lines Python incl. tests & scripts · Python 3.6 / JetPack 4.5",
+  note:"<b>Reading guide.</b> One Python process (<code>run.py</code>) hosts every box inside the dashed frame; the Agent runs at 4 Hz, the sequencer and planner at 10 Hz, safety at 20 Hz. Everything meets on the <b>EventBus</b> and <b>WorldState</b> spines. The local <code>Command_Your_JetBot/</code> folder in this workspace is an older checkout — this view follows the current <code>master</code>.",
+  rowY:[110,320,530,708,808,985,1195],
+  nodeH:76, barH:58,
+  cols:8, colW:236, nodeW:198, x0:200,
+  bands:[
+    {r0:0,r1:0,label:"EXTERNAL"},
+    {r0:1,r1:1,label:"INTERFACE & MODEL CLIENTS"},
+    {r0:2,r1:2,label:"COGNITION · 4–10 Hz"},
+    {r0:3,r1:4,label:"SHARED STATE"},
+    {r0:5,r1:5,label:"CONTROL · PERCEPTION · OBSERVABILITY"},
+    {r0:6,r1:6,label:"HARDWARE"}
+  ],
+  frame:{r0:1,r1:6,label:"python3 run.py  ·  one process on the Jetson Nano  ·  JetBotRuntime composes everything below"},
+  nodes:[
+    /* ---- row 0 : external ---- */
+    N("asr_ext",0,0,"ext","ASR service","HTTP · POST /inference","external",{kind:"ext",
+      desc:"Speech-to-text runs as a separate process, never inside the safety loop. Three interchangeable servers implement the same contract: multipart audio in, {\"text\": …} out.",
+      facts:["Default: local whisper.cpp (tiny-q5_1) on :8003 — scripts/setup_whisper.sh, run_whisper.sh, stop_whisper.sh","Alternatives: ChunkFormer INT8 CPU server (scripts/asr_chunkformer_server.py) and zipformer (scripts/asr_zipformer_server.py)","Selected by whisper.base_url in config.yaml or env JETBOT_WHISPER_URL","Evaluation helpers: eval_chunkformer_http.py, report_chunkformer_eval.py, run_10min_asr_stress.py"],
+      files:["scripts/run_whisper.sh","scripts/asr_chunkformer_server.py","scripts/asr_zipformer_server.py"]}),
+    N("browser_console",1,0,"ext","Browser · Console UI","web/static/*","operator",{kind:"ext",
+      desc:"Operator console served by web.py. Sends typed commands, manual drive / stop / unlock requests and recorded microphone audio, and renders the MJPEG camera overlay.",
+      facts:["Files: web/static/index.html, app.js, app.css","HTTPS is on by default (web.ssl_enabled) so browsers grant microphone access; the self-signed cert is generated into data/ssl/","Wheels stay locked until UNLOCK is pressed (robot.allow_motion: false, or env JETBOT_ALLOW_MOTION=1)"],
+      files:["web/static/index.html","web/static/app.js","web/static/app.css"]}),
+    N("browser_monitor",2,0,"ext","Browser · Monitor UI","web/monitor/*","operator",{kind:"ext",
+      desc:"Read-mostly dashboard for the three-view pipeline telemetry (commit 5d0ca9a), plus a command box and live settings editor.",
+      facts:["Files: web/monitor/index.html, monitor.js, monitor.css","Served by monitor.py on :8090, same TLS cert as the console"],
+      files:["web/monitor/index.html","web/monitor/monitor.js","web/monitor/monitor.css"]}),
+    N("dec_llm",4,0,"ext","Decision model","OpenAI-compatible /v1","LAN / tunnel",{kind:"ext",
+      desc:"Structured-output decision server. Default provider openai_compat, reached through the local tunnel http://127.0.0.1:8777/v1 (docs/decision-pipeline.md).",
+      facts:["model: h2o-lightning-4b · temperature 0.0 · max_tokens 160 · timeout 4 s","Request uses strict json_schema; on an HTTP 400 it retries without response_format","Measured latency 0.69–1.30 s — the spec's <400 ms target is not met (docs/decision-pipeline.md)"],
+      files:["config.yaml → typesafe:","jetbot_core/typesafe_client.py"]}),
+    N("chat_llm",5,0,"ext","Chat LLM","llama.cpp · OpenAI-compat","LAN :8443",{kind:"ext",
+      desc:"General reasoning / open-question model on the LAN. Not used for robot control unless llm.enabled_for_control is switched on (default false).",
+      facts:["base_url http://192.168.20.150:8443/v1 · model gemma-4-E4B-it-Q4_K_M","timeout 30 s · max_tokens 400 · temperature 0.2 · enable_thinking false","Used for open QA (llm.enable_open_qa: true)"],
+      files:["config.yaml → llm:","jetbot_core/llm.py"]}),
+    N("openrouter",6,0,"ext","OpenRouter Decisions","legacy provider","inactive",{kind:"ext",
+      desc:"Legacy decision provider. Only used when typesafe.provider is not openai_compat; the default config does not call it.",
+      facts:["POST https://openrouter.ai/api/alpha/decisions · model ~typesafe/jev-latest","Needs OPENROUTER_API_KEY (.env, git-ignored)","classify_intent() fails open (returns None) if the key or call is missing"],
+      files:["jetbot_core/typesafe_client.py"]}),
+
+    /* ---- row 1 : interface ---- */
+    N("whisper_client",0,1,"iface","whisper_client.py","WhisperClient","92 loc",{
+      desc:"Thin HTTP client for the ASR service.",
+      facts:["transcribe_bytes(audio, filename) → (text, error)","POST {base_url}/inference as multipart; health() does GET /","timeout 90 s (whisper.timeout_s)","Records runs through the shared tracer"],
+      files:["jetbot_core/whisper_client.py"],imports:["requests"]}),
+    N("web",1,1,"iface","web.py","Console HTTP(S) server","347 loc · :8080",{
+      desc:"ThreadingHTTPServer that serves the console UI, a JSON API and the MJPEG stream. It owns no logic: every route hands off to the runtime.",
+      facts:["GET: / · /static/* · /api/status|state · /api/events · /api/world · /api/memory · /api/health · /api/task · /video (MJPEG)","POST: /api/command · /api/manual · /api/estop · /api/estop/clear · /api/motion · /api/whisper · /api/scan","jpeg_quality 60, mjpeg_fps 12 (config web:)","Streams runtime.overlay_buffer, falling back to the raw frame_buffer","On an ASR error emits WhisperUnavailable on the bus"],
+      files:["jetbot_core/web.py"],imports:["events","telemetry","cv2","numpy","http.server"]}),
+    N("monitor",2,1,"iface","monitor.py","Pipeline Monitor server","261 loc · :8090",{
+      desc:"Second HTTP(S) server for the observability dashboard. Reads telemetry, traces and live settings; can also submit commands.",
+      facts:["GET: /api/pipeline · /api/dashboard · /api/motor · /api/stream · /api/trace · /api/events · /api/settings · /api/status","POST: /api/command (→ agent.submit source=monitor) · /api/settings · /api/settings/reset","Refuses to start if :8090 is busy (checked in run.py)"],
+      files:["jetbot_core/monitor.py"],imports:["live","llm","telemetry","web","http.server"]}),
+    N("live",3,1,"iface","live.py","LiveSettings","181 loc",{
+      desc:"Persistent operator overrides edited from the monitor. apply(runtime) pushes them into running components without a restart.",
+      facts:["Stored in data/live_settings.json","apply() sets llm.system_prompt and llm.allowed_tools","apply() also sets the agent's intent→tools / keyword maps and the ToolRouter enabled map","Applied once at runtime construction and after every POST /api/settings"],
+      files:["jetbot_core/live.py"],imports:["agent","llm"]}),
+    N("typesafe",4,1,"iface","typesafe_client.py","TypeSafeClient · decision gate","318 loc",{
+      desc:"Turns an utterance plus a compact world summary into a validated decision: {kind: action|status|none|open_qa, steps[], say, needs_confirm}.",
+      facts:["decide(text, world_compact, remaining_steps) — strict JSON schema; steps pass through sequencer.validate_steps","build_compact_world(world, safety) derives free_side from occupancy bins (left / right openness)","Fails open (returns None) so the agent can fall back; disabled when typesafe.enabled is false","classify_intent() is the legacy OpenRouter path"],
+      files:["jetbot_core/typesafe_client.py"],imports:["sequencer","vn_normalizer","urllib / json"]}),
+    N("llm",5,1,"iface","llm.py","LLMClient","487 loc",{
+      desc:"Free-form planner / open-QA client for the Chat LLM, with tolerant JSON repair of truncated model output.",
+      facts:["plan(user_text, world_summary, memory_summary) → (result, error)","parse_plan(): strips fences, repairs / closes JSON, extracts say + tools","POST {base_url}/chat/completions via requests","Only drives motion when llm.enabled_for_control is true (default false)"],
+      files:["jetbot_core/llm.py"],imports:["requests"]}),
+    N("run_py",7,1,"proc","run.py","Entry point","128 loc",{
+      desc:"Parses args, refuses a second instance, builds JetBotRuntime and starts both HTTP servers.",
+      facts:["Re-execs under /usr/bin/python3 when launched by python 2.7","Fails fast if the console port or monitor port is already bound","Starts the console server (main thread, serve_forever) and the monitor in its own thread","On exit: runtime.stop() then server shutdown"],
+      files:["run.py"],imports:["config","runtime","web","monitor"]}),
+
+    /* ---- row 2 : cognition ---- */
+    N("vn",0,2,"cog","vn_normalizer.py","Vietnamese / English grammar","71 loc",{
+      desc:"Deterministic offline analysis of an utterance, before any model is called.",
+      facts:["analyze_utterance(text) → is_emergency_stop, has_negation, offline_complete, offline_steps","NFC normalisation, numbers, negation (\"đừng rẽ trái\"), compound clauses","Handles overlapping phrases such as \"đi lùi\" and \"scan the room\""],
+      files:["jetbot_core/vn_normalizer.py"]}),
+    N("agent",1,2,"cog","agent.py","Agent · command router","652 loc · 4 Hz",{
+      desc:"Single worker thread that pops submitted commands and decides how to execute them. With the sequencer enabled every command goes through _handle_pipeline.",
+      facts:["Thread 'agent' at loops.agent_hz = 4; submit() queues text and emits UserCommand","Priority in _handle_pipeline: ① emergency stop → ② monitor keyword map → ③ offline status → ④ offline complete steps → ⑤ typesafe.decide → ⑥ LLM open-QA → ⑦ offline fallback → ⑧ fail 'decision_unavailable'","A command epoch invalidates stale work when a manual stop / lock arrives","Subscribes: NavigationBlocked / Recovered / RecoveryFailed, VoiceTranscript, UserCommand, EmergencyStop, ScanCompleted, ObjectDetected, TaskFailed","Stores landmarks in SpatialMemory on ObjectDetected"],
+      files:["jetbot_core/agent.py"],imports:["events","task","telemetry","typesafe_client","vn_normalizer"]}),
+    N("sequencer",2,2,"cog","sequencer.py","ActionSequencer","265 loc · 10 Hz",{
+      desc:"Executes a bounded list of steps one by one, advancing on completion events instead of fixed sleeps. This is what makes “turn left then turn right” work (issue #4).",
+      facts:["Thread 'sequencer', tick_hz 10; validate_steps(max_steps=6, duration clamped to 0.2–4 s)","Allowed acts: forward, backward, left, right, explore, stop, scan, inspect, go_to, follow, forward_until_obstacle, search_object, status, none","Waits on StepCompleted / ScanCompleted; step_grace_timeout 1.5 s, scan_timeout 6 s","Re-decides through typesafe at most max_redecide_per_task = 2 times","cancel() preempts: emits SequencePreempted, cancels the task, halts the planner","Event callbacks only queue work — tools are never called on the emitting nav/safety thread"],
+      files:["jetbot_core/sequencer.py"],imports:["events","task","telemetry","typesafe_client"]}),
+    N("tasks",3,2,"cog","task.py","TaskManager","192 loc",{
+      desc:"Task lifecycle state machine for the current goal.",
+      facts:["States: IDLE, PLANNING, EXECUTING, OBSERVING, VERIFYING, REPLANNING, ACTIVE_PERCEPTION, COMPLETED, FAILED, CANCELLED","Emits TaskStarted / Paused / Completed / Failed / Cancelled on the bus","Used by agent, sequencer and the task.complete / task.fail tools (these two tools stay allowed during e-stop)"],
+      files:["jetbot_core/task.py"],imports:["events"]}),
+    N("memory",4,2,"cog","memory.py","SemanticMemory","246 loc",{
+      desc:"Persistent note store used as retrieval context for the LLM.",
+      facts:["data/amem.json · max_notes 400 · retrieve_k 5","summary_for_llm(text) retrieves relevant notes","Emits MemoryUpdated"],
+      files:["jetbot_core/memory.py"],imports:["events"]}),
+    N("spatial",5,2,"cog","spatial.py","SpatialMemory","70 loc",{
+      desc:"Longer-lived landmarks, deliberately separate from the realtime world state.",
+      facts:["Agent calls remember_landmark() when an object is detected","Agent appends spatial.summary() to the LLM world summary (legacy planning path)"],
+      files:["jetbot_core/spatial.py"],imports:["world"]}),
+    N("runtime",7,2,"proc","runtime.py","JetBotRuntime","278 loc",{
+      desc:"Composition root. Instantiates every subsystem, wires them together and owns start / stop order.",
+      composes:["web","monitor","live","whisper_client","typesafe","llm","vn","agent","sequencer","tasks","memory","spatial","bus","world","tools","planner","safety","perception","capture","telemetry","trace","health","motors","servo","camera_hw"],
+      facts:["start(): safety → perception → planner → sequencer → agent → telemetry thread","stop(): emergency_stop first, then stops agent, sequencer, planner, perception, safety, camera; closes motors and servo","Binds one shared tracer into agent, tools, llm, whisper and typesafe","Subscribes TelemetryHub.on_event to every bus event","handle_manual(): estop / lock / unlock / stop / drive / look / scan; cancels the sequencer and halts the planner before manual motion","status_payload() and pipeline_snapshot() feed the two web servers","Select this node to highlight everything it composes"],
+      files:["jetbot_core/runtime.py"]}),
+
+    /* ---- rows 3–4 : shared-state bars ---- */
+    N("bus",0,3,"state","EventBus","events.py · typed in-process pub/sub","154 loc · 32 event types",{kind:"bar",
+      desc:"Typed publish/subscribe spine with a 250-event history. Safety-critical events never depend on the Agent. Every Event carries a correlation id (corr_id) that follows a command through the whole pipeline.",
+      facts:["subscribe(event_type | None, callback) — None subscribes to everything","Event types: Step*, Sequence*, Object*, Obstacle*, Scan*, Target*, Task*, Navigation*, EmergencyStop, CommandRejected, PerceptionStale, LlmUnavailable, WhisperUnavailable, MemoryUpdated, Health, UserCommand, VoiceTranscript, WorldChanged, LowConfidence, UncertaintyDetected","corr_id is set by bind_corr_id() when a command or HTTP request enters, so traces and telemetry can join across threads"],
+      files:["jetbot_core/events.py"],imports:["telemetry (corr_id)"]}),
+    N("world",0,4,"state","WorldState","world.py · single source of truth for what the robot believes","340 loc",{kind:"bar",
+      desc:"Thread-safe snapshot of robot, obstacles, objects, navigation and perception freshness. Perception writes it; planner, safety, tools and agent read it.",
+      facts:["stale_s 0.9 s · stop_m 0.18 m (from safety:)","Objects are tracked with knowledge levels KNOWN / PROBABLE / UNKNOWN / STALE","summary_for_llm() and obstacles_view() are the read paths","Hardware backends (motors, servo, camera) are recorded in world.robot"],
+      files:["jetbot_core/world.py"]}),
+
+    /* ---- row 5 : control, perception, observability ---- */
+    N("telemetry",0,5,"obs","telemetry.py","TelemetryHub · LoopMeter","803 loc",{
+      desc:"Builds the three-view pipeline payload from real instrumentation. Largest module in the repo.",
+      facts:["on_event() is subscribed to every bus event","LoopMeter measures actual Hz of each loop; MotorLedger records requested / applied / rejected motor commands","snapshot(runtime) → /api/pipeline and /api/dashboard","Also hosts the corr_id context helpers used everywhere"],
+      files:["jetbot_core/telemetry.py"],imports:["events"]}),
+    N("trace",1,5,"obs","trace.py","TraceRecorder","192 loc",{
+      desc:"Per-command run traces across stages.",
+      facts:["begin_run(source, text, kind, corr_id) then step records","Attached as .tracer on agent, tools, llm, whisper and typesafe","Exposed at monitor /api/trace (snapshot(limit, after_seq))"],
+      files:["jetbot_core/trace.py"],imports:["telemetry"]}),
+    N("tools",2,5,"ctl","tools.py","ToolRouter","430 loc",{
+      desc:"The only way an intent becomes an action. Every call passes the same gates before reaching a handler.",
+      facts:["Gate order: tool enabled → e-stop → recovery_active → motion_locked (allow_motion) → handler","Tools: motion.forward|backward|left|right|stop|explore · camera.look_forward|left|right|up|down · camera.scan_environment · camera.inspect · nav.go_to · nav.follow · memory.remember · task.complete · task.fail","Motion tools call planner.set_mode(); motion.stop calls safety.request(0,0)","scan runs in its own thread 'scan' and emits ScanRequested / ScanCompleted(step_id)","Rejections emit CommandRejected with a reason"],
+      files:["jetbot_core/tools.py"],imports:["events","servo","safety","task","telemetry"]}),
+    N("planner",3,5,"ctl","navigation.py","LocalPlanner","223 loc · 10 Hz",{
+      desc:"Reactive local planner. Turns a mode (forward, backup, left, right, explore, follow) into MotionCommands from the depth occupancy bins.",
+      facts:["Thread 'navigation', navigation_hz 10; 5 bins; blocked_bins_center 0.35","Emits StepCompleted(step_id) when a timed mode ends","Obstacle recovery (recovery_s 2.0): backs up and turns toward the freer side; emits NavigationBlocked / Recovered / RecoveryFailed","Every command goes through safety.request — the planner never touches motors"],
+      files:["jetbot_core/navigation.py"],imports:["events","safety","telemetry"]}),
+    N("safety",4,5,"ctl","safety.py","SafetyController","332 loc · 20 Hz",{
+      desc:"The hard boundary before hardware. Nothing reaches the motors except through request(); a watchdog stops the robot if commands stop arriving.",
+      facts:["Thread 'safety', watchdog_hz 20; command_timeout_s 1.2","validate(): allow_motion lock, e-stop, stale perception (require_fresh_perception_to_move), obstacle limits min 0.18 m / slow 0.36 m / turn 0.06 m, speed clamps max_speed 0.25 / max_turn 0.35","Emits EmergencyStop, CommandRejected, PerceptionStale","MotorLedger records each request and what was actually applied","Its loop is what calls motors.set_speeds / stop; planner and tools only submit requests"],
+      files:["jetbot_core/safety.py"],imports:["events","telemetry"]}),
+    N("perception",5,5,"perc","perception/*","PerceptionPipeline","528 loc · depth 14 Hz",{
+      desc:"Frame → depth + detection + tracking → WorldState and an annotated overlay frame.",
+      facts:["Thread 'perception'; inference size 160×120; depth every 0.07 s, detection every 0.20 s","depth.py: GeometricDepthEstimator — heuristic (darkness + edges + chroma) into 5 bins, no model file","detect.py: HaarDetector (faces→person) + ContourDetector; TensorRT SSD only if perception.ssd_engine points at an engine","track.py: IoUTracker (iou 0.3, max_misses 8) → stable ids obj_01…","Emits ObstacleDetected/Cleared, ObjectDetected/Lost, WorldChanged; writes overlay_buffer for the MJPEG stream"],
+      files:["jetbot_core/perception/pipeline.py","…/depth.py","…/detect.py","…/track.py"],imports:["cv2","numpy","events","telemetry","world"]}),
+    N("capture",6,5,"perc","hardware/camera.py","Capture thread + LatestFrameBuffer","323 loc · 15 fps",{
+      desc:"Background capture into a single-slot latest-frame buffer so slow consumers never queue frames.",
+      facts:["Thread 'camera-capture'; 320×240 @ 15 fps (camera:)","Backend order: GstArgusCamera (nvargus, 816×616 mode 3) → V4L2Camera (/dev/video0) → SyntheticCamera when robot.simulate_if_missing","LatestFrameBuffer.get(min_seq, wait_s) gives consumers newest-frame semantics"],
+      files:["jetbot_core/hardware/camera.py"],imports:["cv2","numpy","telemetry"]}),
+    N("health",7,5,"obs","health.py","HealthMonitor · host telemetry","112 loc",{
+      desc:"Component health table plus host metrics.",
+      facts:["Constructed with WorldState","runtime._bind_health() seeds motors, servo, camera, safety, perception, llm, whisper, typesafe, memory","Telemetry loop (2 Hz) refreshes host and camera health","Included in status_payload()"],
+      files:["jetbot_core/health.py"]}),
+
+    /* ---- row 6 : hardware ---- */
+    N("servo",2,6,"hw","hardware/servo.py","Camera pan / tilt","220 loc · disabled",{kind:"hw",
+      desc:"Pan/tilt driver abstraction. This robot has no pan/tilt board, so the fixed implementation is used.",
+      facts:["servo.enabled: false in config.yaml → FixedServo; PCA9685Servo (I²C 0x40) only when enabled; SimulatedServo for tests","With no gimbal, scan_environment rotates the robot body instead"],
+      files:["jetbot_core/hardware/servo.py"]}),
+    N("motors",4,6,"hw","hardware/motors.py","Motor drivers","314 loc",{kind:"hw",
+      desc:"Differential-drive motor backends behind one MotorController interface.",
+      facts:["try_create_motors order: NVIDIA jetbot.Robot → Adafruit MotorHAT (I²C 0x60, channels 1/2) → SimulatedMotors (simulate_if_missing)","max_speed 0.28, min_command 0.05","Called only by SafetyController"],
+      files:["jetbot_core/hardware/motors.py"],imports:["jetbot.Robot","Adafruit_MotorHAT"]}),
+    N("camera_hw",6,6,"hw","Camera sensor","CSI (nvargus) / USB V4L2","hardware",{kind:"hw",
+      desc:"Physical camera. CSI is read through GStreamer nvargus; /dev/video0 is the V4L2 fallback.",
+      facts:["capture 816×616 mode 3 → resized to 320×240"],
+      files:["config.yaml → camera:"]})
+  ],
+  edges:[
+    /* clients ⇄ web */
+    E("e01","browser_console","web","cmd","POST /api/command · /api/manual · /api/estop · /api/motion · /api/scan",{src:"web.py do_POST"}),
+    E("e02","browser_console","web","voice","POST /api/whisper (recorded audio)",{src:"web.py _whisper"}),
+    E("e03","web","browser_console","video","GET /video (MJPEG) · /api/status · /api/world · /api/events …",{src:"web.py do_GET, _mjpeg"}),
+    /* voice */
+    E("e04","web","whisper_client","voice","transcribe_bytes(audio, filename)",{src:"web.py _whisper"}),
+    E("e05","whisper_client","asr_ext","voice","POST /inference (multipart) → {text}",{bi:true,src:"whisper_client.py"}),
+    E("e06","web","agent",["cmd","voice"],"agent.submit(text, source=web | whisper)",{src:"web.py: /api/command, _whisper"}),
+    E("e07","web","tools","cmd","/api/manual, /api/scan → runtime.handle_manual → tools.dispatch (motion.* · camera.*)",{src:"web.py → runtime._handle_manual"}),
+    E("e08","web","safety","safety","/api/estop → emergency_stop · /api/motion → set_allow_motion · manual stop → request(0,0)",{src:"web.py → runtime.set_allow_motion"}),
+    E("e09","web","bus","events","WhisperUnavailable on ASR error",{src:"web.py:197"}),
+    E("e10","perception","web","video","overlay_buffer (LatestFrameBuffer) → MJPEG frames",{src:"perception/pipeline.py:149 · web.py:218"}),
+    /* monitor */
+    E("e11","browser_monitor","monitor","telemetry","GET /api/pipeline · /dashboard · /stream · /trace · /events · /settings; POST /api/command · /api/settings",{bi:true,src:"monitor.py"}),
+    E("e12","monitor","agent","cmd","POST /api/command → agent.submit(source=monitor)",{src:"monitor.py:145"}),
+    E("e13","monitor","live","settings","POST /api/settings → live.apply(rt); live.save()",{src:"monitor.py:119"}),
+    E("e14","live","agent","settings","intent→tools map · keyword map",{src:"live.py apply"}),
+    E("e15","live","tools","settings","ToolRouter.set_enabled_map",{src:"live.py apply"}),
+    E("e16","live","llm","settings","system_prompt · allowed_tools",{src:"live.py apply"}),
+    E("e17","telemetry","monitor","telemetry","TelemetryHub.snapshot(runtime) → /api/pipeline, /api/dashboard",{src:"monitor.py:68"}),
+    E("e18","trace","monitor","telemetry","tracer.snapshot(limit, after_seq) → /api/trace",{src:"monitor.py:87"}),
+    /* decision path */
+    E("e19","agent","vn","decision","analyze_utterance(text) → stop? negation? offline_steps",{src:"agent.py:_handle_pipeline"}),
+    E("e20","agent","typesafe","decision","decide(text, build_compact_world(world, safety))",{src:"agent.py:_handle_pipeline"}),
+    E("e21","typesafe","dec_llm","decision","POST /chat/completions · strict json_schema · T=0 · ≤160 tok · 4 s",{bi:true,src:"typesafe_client.py:decide"}),
+    E("e22","openrouter","typesafe","decision","legacy provider: POST /api/alpha/decisions (inactive by default)",{dash:true,src:"typesafe_client.py:classify_intent"}),
+    E("e23","agent","llm","decision","plan(text, world, memory) — open QA / fallback",{src:"agent.py:_handle_pipeline"}),
+    E("e24","llm","chat_llm","decision","POST /chat/completions · T=0.2 · 400 tok · 30 s",{bi:true,src:"llm.py:plan"}),
+    E("e25","agent","sequencer","decision","enqueue(steps, say, goal_text, corr_id)",{src:"agent.py:enqueue"}),
+    E("e26","sequencer","typesafe","decision","decide(…, remaining_steps) — re-decide, ≤ 2 per task",{src:"sequencer.py: max_redecide_per_task"}),
+    E("e27","sequencer","tools","motion","dispatch(tool, args + step_id) on each 10 Hz tick",{src:"sequencer.py:_tick"}),
+    E("e28","sequencer","tasks","decision","tasks.start · transition · ensure_executing · cancel",{src:"sequencer.py:94-143"}),
+    E("e29","agent","tasks","decision","tasks.start · transition · cancel",{src:"agent.py"}),
+    E("e30","agent","memory","decision","summary_for_llm(text)",{src:"agent.py:409"}),
+    E("e31","agent","spatial","state","remember_landmark(on ObjectDetected) · summary()",{src:"agent.py:284-291, 407"}),
+    E("e32","agent","world","state","world.summary_for_llm() · build_compact_world()",{src:"agent.py · typesafe_client.py"}),
+    E("e33","tools","memory","state","remember tool → note",{src:"tools.py:_remember"}),
+    /* bus */
+    E("e34","agent","bus","events","emits UserCommand · subscribes Navigation{Blocked,Recovered,RecoveryFailed}, VoiceTranscript, UserCommand, EmergencyStop, ScanCompleted, ObjectDetected, TaskFailed",{bi:true,src:"agent.py:130-138"}),
+    E("e35","sequencer","bus","events","emits StepStarted, SequencePreempted · subscribes StepCompleted, ScanCompleted, EmergencyStop, NavigationRecoveryFailed",{bi:true,src:"sequencer.py:51-54"}),
+    E("e36","tasks","bus","events","TaskStarted / Paused / Completed / Failed / Cancelled",{src:"task.py"}),
+    E("e37","memory","bus","events","MemoryUpdated",{src:"memory.py:176"}),
+    E("e38","tools","bus","events","ScanRequested · ScanCompleted · CommandRejected",{src:"tools.py"}),
+    E("e39","planner","bus","events","StepCompleted · NavigationBlocked · NavigationRecovered · NavigationRecoveryFailed",{src:"navigation.py:117-149"}),
+    E("e40","safety","bus","events","EmergencyStop · CommandRejected · PerceptionStale",{src:"safety.py"}),
+    E("e41","perception","bus","events","ObstacleDetected / Cleared · ObjectDetected / Lost · WorldChanged",{src:"perception/pipeline.py:109-143"}),
+    E("e42","bus","telemetry","telemetry","subscribe(None, telemetry.on_event) — every event",{src:"runtime.py"}),
+    /* control */
+    E("e43","tools","planner","motion","set_mode(forward|backup|left|right|explore|follow, duration_s, step_id)",{src:"tools.py:175-207"}),
+    E("e44","tools","safety","safety","request(MotionCommand(0, 0, 'tool-stop'))",{src:"tools.py:201"}),
+    E("e45","tools","servo","motion","look_* poses · scan sweep (gimbal only)",{src:"tools.py:211-300"}),
+    E("e46","tools","world","state","obstacles_view() (e-stop) · resolve_object()",{src:"tools.py"}),
+    E("e47","planner","safety","motion","request(MotionCommand(left, right, src, duration)) · 10 Hz",{src:"navigation.py:90"}),
+    E("e48","world","planner","state","occupancy bins · tracked objects · navigation state",{src:"navigation.py:_compute"}),
+    E("e49","safety","motors","motion","set_speeds(left, right) / stop() · 20 Hz · watchdog",{src:"safety.py:_loop"}),
+    E("e50","world","safety","safety","validate: perception freshness · obstacle distance · e-stop",{src:"safety.py:validate"}),
+    E("e51","safety","telemetry","telemetry","MotorLedger: requested / applied / rejected",{src:"runtime.py: safety.telemetry"}),
+    /* perception */
+    E("e52","camera_hw","capture","perception","nvargus GStreamer (816×616) or V4L2 → 320×240 @ 15 fps",{src:"hardware/camera.py"}),
+    E("e53","capture","perception","perception","LatestFrameBuffer.get(min_seq) → newest frame",{src:"perception/pipeline.py:84"}),
+    E("e54","perception","world","perception","update_obstacles · objects · set_perception_meta",{src:"perception/pipeline.py:103"}),
+    /* observability */
+    E("e55","agent","trace","telemetry","tracer.begin_run / steps (same tracer is shared by tools, llm, whisper, typesafe)",{src:"runtime.py: *.tracer = TraceRecorder"}),
+    E("e56","world","health","state","HealthMonitor(world)",{src:"runtime.py"}),
+    E("e57","run_py","runtime","boot","JetBotRuntime(cfg) · install_signal_handlers · runtime.start()",{dash:true,src:"run.py:main"})
+  ]
+};
+
+/* ===================== GRAPH 2 : jetcog ===================== */
+const JC = {
+  key:"jetcog",
+  title:"jetcog package",
+  source:"./jetcog · 2.3k lines Python · edges generated from the real relative imports",
+  note:"<b>Standalone package.</b> Nothing under <code>Command_Your_JetBot/</code> imports <code>jetcog</code>. <code>setup.py</code> declares the console script <code>jetcog=jetcog.__main__:main</code>, but <code>jetcog/__main__.py</code> does not exist, and the layering described in <code>jetcog/__init__.py</code> (web, agent, tasks, navigation, safety, perception) is not implemented yet — only the foundations, events, hardware, camera and world layers are present. Arrows point from importer → imported module.",
+  rowY:[110,300,490,680],
+  nodeH:76, barH:58,
+  cols:9, colW:232, nodeW:196, x0:190,
+  bands:[
+    {r0:0,r1:0,label:"LEAF MODULES"},
+    {r0:1,r1:1,label:"DEPENDS ON LEAVES"},
+    {r0:2,r1:2,label:"COMPOSED"},
+    {r0:3,r1:3,label:"CONSUMERS"}
+  ],
+  frame:null, colorBy:"target",
+  nodes:[
+    N("j_clock",0,0,"found","core/clock.py","Clock · SystemClock · Fake","58 loc",{desc:"Injectable time source so tests can use FakeClock.",facts:["Imported by health, worker, frame_buffer, capture, active, events.factory, world.state"],files:["jetcog/core/clock.py"]}),
+    N("j_types",2,0,"evt","events/types.py","EventType · Priority · Event","84 loc",{desc:"Closed enum of 29 event types, a 4-level Priority (CRITICAL, HIGH, NORMAL, LOW) and an immutable frozen-dataclass Event.",facts:["No free-form event strings"],files:["jetcog/events/types.py"]}),
+    N("j_unc",3,0,"world","world/uncertainty.py","Knowledge · UncertaintyPolicy","38 loc",{desc:"Knowledge levels and the policy that decides whether something is actionable.",facts:["is_actionable(k)"],files:["jetcog/world/uncertainty.py"]}),
+    N("j_cfg",5,0,"found","config.py","AppConfig + sections","310 loc",{desc:"Typed configuration: services, motors, servo, camera, perception, world, safety, task, memory, web, logging. Unknown keys are rejected; env overrides use the JETCOG__SECTION__KEY form.",facts:["Defaults in config/default.yaml (drivers default to mock)","ConfigError on bad input"],files:["jetcog/config.py","config/default.yaml"]}),
+    N("j_if",7,0,"found","hardware/interfaces.py","Motor · Servo · Camera ABCs","93 loc",{desc:"Abstract hardware interfaces; every driver implements these.",facts:["NullBatteryMonitor included"],files:["jetcog/hardware/interfaces.py"]}),
+
+    N("j_health",0,1,"found","core/health.py","HealthRegistry · RateMeter","114 loc",{desc:"Component health states and rate metering.",facts:["HealthStatus enum, ComponentHealth, HealthRegistry, RateMeter"],files:["jetcog/core/health.py"]}),
+    N("j_fact",1,1,"evt","events/factory.py","EventFactory","102 loc",{desc:"Builds typed events with timestamps from the injected clock.",facts:[],files:["jetcog/events/factory.py"]}),
+    N("j_bus",2,1,"evt","events/bus.py","EventBus · Subscription","141 loc",{desc:"In-process bus with two delivery modes. Safety does not depend on it: emergency stop calls the motor directly and only then publishes for observers.",facts:["subscribe(handler, types, name): synchronous, runs in the publisher's thread — handlers must be fast","subscribe_queue(name, maxsize=256, types): bounded per-consumer queue, drops oldest, so a slow consumer never blocks publishers","publish(event)"],files:["jetcog/events/bus.py"]}),
+    N("j_model",3,1,"world","world/model.py","Pose2D · RobotState · Snapshot","231 loc",{desc:"Immutable value types describing the world: pose, robot state, observations, clearance, navigation state, snapshot.",facts:["Direction enum and bearing helpers"],files:["jetcog/world/model.py"]}),
+    N("j_mock",6,1,"hw","hardware/mock.py","Mock motor/servo/camera","106 loc",{kind:"hw",desc:"In-memory drivers for development and tests.",facts:[],files:["jetcog/hardware/mock.py"]}),
+    N("j_wave",7,1,"hw","hardware/waveshare.py","JetbotLib · PCA9685 servo","86 loc",{kind:"hw",desc:"Real drivers for the Waveshare JetBot.",facts:["JetbotLibMotorController, PCA9685ServoController"],files:["jetcog/hardware/waveshare.py"]}),
+    N("j_csi",8,1,"hw","hardware/csi_camera.py","CsiCamera · gstreamer_pipeline","59 loc",{kind:"hw",desc:"CSI camera source via GStreamer.",facts:[],files:["jetcog/hardware/csi_camera.py"]}),
+
+    N("j_worker",0,2,"found","core/worker.py","ManagedWorker","90 loc",{desc:"Supervised background worker thread base class, reports to HealthRegistry.",facts:[],files:["jetcog/core/worker.py"]}),
+    N("j_fb",1,2,"cam","camera/frame_buffer.py","Frame · LatestFrameBuffer","92 loc",{desc:"Latest-frame buffer with clock-based timestamps.",facts:[],files:["jetcog/camera/frame_buffer.py"]}),
+    N("j_state",3,2,"world","world/state.py","WorldState","356 loc",{desc:"Mutable world state. All mutation happens under one RLock; events are collected and published after the lock is released.",facts:["Uses config, clock, event bus/factory/types, model and uncertainty"],files:["jetcog/world/state.py"]}),
+    N("j_hwf",7,2,"hw","hardware/factory.py","build_hardware(cfg)","40 loc",{kind:"hw",desc:"Chooses mock / jetbot_lib / pca9685 / csi drivers from config and returns a Hardware bundle.",facts:[],files:["jetcog/hardware/factory.py"]}),
+
+    N("j_cap",1,3,"cam","camera/capture.py","CaptureWorker","70 loc",{desc:"ManagedWorker that pulls frames from a CameraSource into the LatestFrameBuffer.",facts:[],files:["jetcog/camera/capture.py"]}),
+    N("j_act",3,3,"cam","camera/active.py","ActiveCamera · CameraPose","165 loc",{desc:"Pan/tilt-aware camera. Publishes scan_requested, scan_completed and camera_moved events.",facts:["Uses ServoConfig, clock, event bus + factory, hardware interfaces, frame buffer"],files:["jetcog/camera/active.py"]})
+  ],
+  edges:[
+    E("j01","j_health","j_clock","imports","imports Clock"),
+    E("j02","j_fact","j_clock","imports","imports Clock"),
+    E("j03","j_fact","j_types","events","imports Event, EventType"),
+    E("j04","j_bus","j_types","events","imports Event, EventType"),
+    E("j05","j_model","j_unc","imports","imports uncertainty types"),
+    E("j06","j_mock","j_if","imports","implements interfaces"),
+    E("j07","j_wave","j_if","imports","implements interfaces"),
+    E("j08","j_wave","j_cfg","imports","imports config"),
+    E("j09","j_csi","j_if","imports","implements CameraSource"),
+    E("j10","j_csi","j_cfg","imports","imports CameraConfig"),
+    E("j11","j_worker","j_clock","imports","imports Clock"),
+    E("j12","j_worker","j_health","imports","imports HealthRegistry"),
+    E("j13","j_fb","j_clock","imports","imports Clock"),
+    E("j14","j_state","j_cfg","imports","imports WorldConfig"),
+    E("j15","j_state","j_clock","imports","imports Clock"),
+    E("j16","j_state","j_bus","events","publishes via EventBus"),
+    E("j17","j_state","j_fact","events","builds events with EventFactory"),
+    E("j18","j_state","j_types","events","imports EventType"),
+    E("j19","j_state","j_model","imports","imports value types"),
+    E("j20","j_state","j_unc","imports","imports uncertainty"),
+    E("j21","j_hwf","j_cfg","imports","imports config"),
+    E("j22","j_hwf","j_if","imports","returns interface types"),
+    E("j23","j_hwf","j_mock","imports","mock driver"),
+    E("j24","j_hwf","j_wave","imports","jetbot_lib / pca9685 drivers"),
+    E("j25","j_hwf","j_csi","imports","csi driver"),
+    E("j26","j_cap","j_fb","perception","writes frames"),
+    E("j27","j_cap","j_clock","imports","imports Clock"),
+    E("j28","j_cap","j_health","imports","imports HealthRegistry, RateMeter"),
+    E("j29","j_cap","j_worker","imports","extends ManagedWorker"),
+    E("j30","j_cap","j_if","imports","reads CameraSource"),
+    E("j31","j_act","j_fb","perception","reads frames"),
+    E("j32","j_act","j_cfg","imports","imports ServoConfig"),
+    E("j33","j_act","j_clock","imports","imports Clock"),
+    E("j34","j_act","j_bus","events","publishes scan events"),
+    E("j35","j_act","j_fact","events","builds events"),
+    E("j36","j_act","j_if","imports","uses ServoController")
+  ]
+};
+
+
+/* ============================================================================
+   MODULE VIEW — groups the file-level graph above into responsibility modules.
+   Edges are aggregated from the file-level edges (internal edges disappear).
+   ========================================================================== */
+function buildModules(G, spec){
+  const orig={}; G.nodes.forEach(n=>orig[n.id]=n);
+  const owner={}; const nodes=[];
+  spec.groups.forEach(g=>{
+    const mem=g.members.map(id=>{ if(!orig[id]) throw new Error("no member "+id); return orig[id]; });
+    mem.forEach(m=>owner[m.id]=g.id);
+    if(g.single){ const m=mem[0]; nodes.push(Object.assign({},m,{id:g.id,col:g.col,row:g.row,members:null,composes:g.composes||m.composes,
+      title:g.title||m.title,sub:g.sub||m.sub,desc:g.desc||m.desc})); }
+    else nodes.push({id:g.id,col:g.col,row:g.row,layer:g.layer,title:g.title,sub:g.sub,kind:g.kind||"mod",
+      tag:g.tag||g.members.map(id=>orig[id].title.split("/").pop().replace(/\*$/,"")).join(" · "),
+      desc:g.desc,facts:g.facts||[],members:mem,composes:g.composes,files:[]});
+  });
+  const agg=new Map();
+  G.edges.forEach(e=>{
+    const a=owner[e.from], b=owner[e.to]; if(!a||!b||a===b) return;
+    const k=a+">"+b; if(!agg.has(k)) agg.set(k,{from:a,to:b,parts:[]});
+    agg.get(k).parts.push({label:e.label,src:e.src,flows:e.flows,bi:e.bi,dash:e.dash,from:e.from,to:e.to});
+  });
+  const edges=[]; let i=0;
+  agg.forEach(v=>{
+    const p0=v.parts[0], flows=[...new Set(v.parts.flatMap(p=>p.flows))];
+    const prim=p0.flows[0]; flows.splice(flows.indexOf(prim),1); flows.unshift(prim);
+    edges.push({id:"m"+(++i),from:v.from,to:v.to,flows,
+      label:v.parts.length>1?`${p0.label}  (+${v.parts.length-1} more)`:p0.label,
+      parts:v.parts,bi:v.parts.some(p=>p.bi),dash:v.parts.every(p=>p.dash),
+      src:v.parts.map(p=>p.src).filter(Boolean).join(" · ")});
+  });
+  return Object.assign({},spec.meta,{key:spec.key,nodes,edges});
+}
+
+const CYJ_M = buildModules(CYJ,{key:"cyj",
+  meta:{title:"CYJ runtime",source:CYJ.source,
+    note:"<b>Module view.</b> Each box is a group of files with one responsibility; internal calls are folded away and only connections between modules remain (aggregated from "+CYJ.edges.length+" file-level edges). Click a module to see its files, or switch to <b>Files</b> for the per-file graph. The local <code>Command_Your_JetBot/</code> folder is an older checkout — this view follows <code>master</code> v1.3.",
+    rowY:[110,345,580,775,875,1075,1305], nodeH:98, barH:58, cols:6, colW:300, nodeW:252, x0:200,
+    bands:CYJ.bands, frame:CYJ.frame},
+  groups:[
+    {id:"m_asr",single:1,members:["asr_ext"],col:0,row:0},
+    {id:"m_browser",kind:"ext",layer:"ext",col:1,row:0,title:"Browser UIs",tag:"web/static · web/monitor",sub:"Console + Pipeline Monitor",members:["browser_console","browser_monitor"],
+      desc:"The two operator front-ends, served over HTTPS so the browser grants microphone access."},
+    {id:"m_dec",single:1,members:["dec_llm"],col:3,row:0},
+    {id:"m_chat",single:1,members:["chat_llm"],col:4,row:0},
+    {id:"m_or",single:1,members:["openrouter"],col:5,row:0},
+
+    {id:"m_voice",layer:"iface",col:0,row:1,title:"Voice input",sub:"ASR client",members:["whisper_client"],
+      desc:"Sends recorded audio from the console to the ASR service and returns the transcript."},
+    {id:"m_web",layer:"iface",col:1,row:1,title:"Web interface",sub:"Console · Monitor · Live settings",members:["web","monitor","live"],
+      desc:"HTTP(S) layer: console server on :8080, pipeline monitor on :8090 and persistent live settings. It owns no logic — every route hands off to the runtime."},
+    {id:"m_models",layer:"iface",col:3,row:1,title:"Model clients",sub:"Decision gate · Chat LLM",members:["typesafe","llm"],
+      desc:"HTTP clients for the two model endpoints: the strict-JSON decision gate and the free-form chat / open-QA planner."},
+    {id:"m_proc",layer:"proc",col:5,row:1,title:"Process",sub:"Entry point · composition root",members:["run_py","runtime"],
+      composes:["m_voice","m_web","m_models","m_agent","m_seq","m_memtask","m_tools","m_safety","m_perc","m_obs","m_hw","bus","world"],
+      desc:"run.py builds JetBotRuntime and starts both HTTP servers; runtime.py instantiates every subsystem and owns start / stop order. Select this module to highlight everything it composes."},
+
+    {id:"m_agent",layer:"cog",col:1,row:2,title:"Agent",sub:"Command router · offline grammar",members:["agent","vn"],
+      desc:"Single worker thread (4 Hz). Normalises each utterance offline, then escalates: keywords → offline steps → decision model → chat LLM → fail."},
+    {id:"m_seq",single:1,members:["sequencer"],col:2,row:2,title:"Sequencer",sub:"ActionSequencer · multi-step plans"},
+    {id:"m_memtask",layer:"cog",col:3,row:2,title:"Memory & tasks",sub:"Task state · notes · landmarks",members:["tasks","memory","spatial"],
+      desc:"Task lifecycle state machine, persistent semantic notes for LLM context, and longer-lived landmarks."},
+
+    {id:"bus",single:1,members:["bus"],col:0,row:3},
+    {id:"world",single:1,members:["world"],col:0,row:4},
+
+    {id:"m_obs",layer:"obs",col:0,row:5,title:"Observability",sub:"Telemetry · traces · health",members:["telemetry","trace","health"],
+      desc:"Builds the three-view pipeline payload, per-command traces and component health for the Monitor."},
+    {id:"m_tools",layer:"ctl",col:2,row:5,title:"Tools & planner",sub:"ToolRouter · LocalPlanner",members:["tools","planner"],
+      desc:"The single gate through which any intent becomes an action, plus the reactive 10 Hz local planner that turns modes into motion commands."},
+    {id:"m_safety",single:1,members:["safety"],col:3,row:5,title:"Safety",sub:"Hard boundary before motors"},
+    {id:"m_perc",layer:"perc",col:4,row:5,title:"Perception",tag:"perception/* · hardware/camera.py",sub:"Capture · depth · detect · track",members:["perception","capture"],
+      desc:"Camera capture thread into a latest-frame buffer, then depth, detection and tracking into WorldState and the annotated MJPEG overlay."},
+
+    {id:"m_hw",layer:"hw",kind:"hw",col:3,row:6,title:"Hardware drivers",tag:"motors.py · servo.py · camera sensor",sub:"Motors · servo · camera sensor",members:["motors","servo","camera_hw"],
+      desc:"Backends behind one interface each. Motors: jetbot.Robot → MotorHAT → simulated. Servo is disabled on this robot. Camera: nvargus → V4L2 → synthetic."}
+  ]});
+
+const JC_M = buildModules(JC,{key:"jetcog",
+  meta:{title:"jetcog package",source:JC.source,
+    note:JC.note+" <b>Module view:</b> one box per sub-package.",
+    rowY:[110,320,530], nodeH:98, barH:58, cols:4, colW:300, nodeW:252, x0:190,
+    bands:[{r0:0,r1:0,label:"LEAF PACKAGES"},{r0:1,r1:1,label:"MIDDLE"},{r0:2,r1:2,label:"CONSUMERS"}],
+    frame:null, colorBy:"target"},
+  groups:[
+    {id:"p_core",layer:"found",col:0,row:0,title:"core",sub:"clock · health · worker",members:["j_clock","j_health","j_worker"],desc:"Injectable clock, component health registry and supervised worker threads."},
+    {id:"p_cfg",single:1,members:["j_cfg"],col:3,row:0,title:"config",sub:"AppConfig + section dataclasses"},
+    {id:"p_evt",layer:"evt",col:0,row:1,title:"events",sub:"types · bus · factory",members:["j_types","j_bus","j_fact"],desc:"Closed event enum, in-process bus (sync handlers + bounded queues) and an event factory."},
+    {id:"p_hw",layer:"hw",col:3,row:1,title:"hardware",sub:"interfaces · drivers · factory",members:["j_if","j_mock","j_wave","j_csi","j_hwf"],desc:"Hardware interfaces with mock, Waveshare and CSI implementations, chosen by build_hardware(cfg)."},
+    {id:"p_world",layer:"world",col:0,row:2,title:"world",sub:"model · state · uncertainty",members:["j_unc","j_model","j_state"],desc:"Immutable world value types, uncertainty policy and the mutable WorldState that publishes events."},
+    {id:"p_cam",layer:"cam",col:2,row:2,title:"camera",sub:"frame buffer · capture · active",members:["j_fb","j_cap","j_act"],desc:"Latest-frame buffer, capture worker and pan/tilt-aware active camera."}
+  ]});
+
+const GRAPHS = {cyj:{modules:CYJ_M,files:CYJ,label:"CYJ runtime"}, jetcog:{modules:JC_M,files:JC,label:"jetcog package"}};
+
+/* ============================================================================
+   LAYOUT + ROUTING
+   ========================================================================== */
+const SVGNS = "http://www.w3.org/2000/svg";
+const $ = (s,r=document)=>r.querySelector(s);
+function el(tag,attrs,parent){const e=document.createElementNS(SVGNS,tag);for(const k in attrs||{})e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+function layout(G){
+  const byId={}; G.nodes.forEach(n=>byId[n.id]=n);
+  const totalW = G.x0 + G.cols*G.colW;
+  G.W = totalW + 40;
+  G.nodes.forEach(n=>{
+    const bar = n.kind==="bar";
+    n.h = bar?G.barH:G.nodeH;
+    n.cy = G.rowY[n.row];
+    n.y = n.cy-n.h/2;
+    if(bar){ n.x=G.x0-14; n.w=G.cols*G.colW-(G.colW-G.nodeW)+28; }
+    else   { n.x=G.x0+n.col*G.colW; n.w=G.nodeW; }
+    n.cx = n.x+n.w/2;
+  });
+  G.byId=byId;
+  const last=G.rowY[G.rowY.length-1];
+  G.H = last+G.nodeH/2+90;
+  G.rowTop=r=>G.rowY[r]-(G.nodes.some(n=>n.row===r&&n.kind==="bar")?G.barH:G.nodeH)/2;
+  G.rowBot=r=>G.rowY[r]+(G.nodes.some(n=>n.row===r&&n.kind==="bar")?G.barH:G.nodeH)/2;
+  G.edges.forEach(e=>{e.a=byId[e.from]; e.b=byId[e.to]; if(!e.a||!e.b) throw new Error("bad edge "+e.id);
+    if(G.colorBy==="target"){ const k="to:"+e.b.layer; FLOWS[k]={c:LAYERS[e.b.layer].c,n:"depends on "+LAYERS[e.b.layer].n}; e.flows=[k]; }});
+  routeAll(G);
+}
+
+function routeAll(G){
+  const nodeRows=G.nodes.filter(n=>n.kind!=="bar");
+  const freeAt=(x,r1,r2)=>!nodeRows.some(n=>n.row>r1&&n.row<r2&&x>n.x-14&&x<n.x+n.w+14);
+  const colGapX=i=>G.x0+i*G.colW+G.nodeW+(G.colW-G.nodeW)/2; // gap right of column i
+  /* 1. classify */
+  const info=G.edges.map(e=>{
+    const same=e.a.row===e.b.row;
+    let U=e.a,L=e.b; if(e.a.row>e.b.row){U=e.b;L=e.a;}
+    return {e,same,U,L};
+  });
+  /* 2. port offsets (non-bar nodes) */
+  const slots={}; // key -> [{i,other}]
+  const reg=(node,side,i,otherCx)=>{ if(node.kind==="bar")return; const k=node.id+"|"+side; (slots[k]=slots[k]||[]).push({i,ox:otherCx}); };
+  info.forEach((o,i)=>{
+    if(o.same){ const nonadj=Math.abs(o.e.a.col-o.e.b.col)>1;
+      if(nonadj){ reg(o.e.a,"b",i,o.e.b.cx); reg(o.e.b,"b",i,o.e.a.cx); }
+      else { const left=o.e.a.cx<o.e.b.cx?o.e.a:o.e.b, right=left===o.e.a?o.e.b:o.e.a;
+        reg(left,"r",i,right.cx); reg(right,"l",i,left.cx); } }
+    else { reg(o.U,"b",i,o.L.cx); reg(o.L,"t",i,o.U.cx); }
+  });
+  const off={};
+  for(const k in slots){ const arr=slots[k].sort((p,q)=>p.ox-q.ox); const n=arr.length;
+    const node=G.byId[k.split("|")[0]]; const side=k.split("|")[1];
+    const lim=(side==="l"||side==="r")?(node.h-30):(node.w-56);
+    const step=n>1?Math.min(24,lim/(n-1)):0;
+    arr.forEach((s,j)=>{ off[k+"#"+s.i]=(j-(n-1)/2)*step; });
+  }
+  const port=(node,side,i)=>off[node.id+"|"+side+"#"+i]||0;
+  /* 3. decide shapes & gap usage */
+  const gapUse={}; // g -> [edgeInfo]
+  const useGap=(g,o)=>{(gapUse[g]=gapUse[g]||[]).push(o);};
+  info.forEach((o,i)=>{
+    const {e,U,L}=o; o.i=i;
+    if(o.same){
+      const nonadj=Math.abs(e.a.col-e.b.col)>1;
+      if(!nonadj){
+        const left=e.a.cx<e.b.cx?e.a:e.b, right=left===e.a?e.b:e.a;
+        o.mode="h"; o.y1=left.cy+port(left,"r",i); o.y2=right.cy+port(right,"l",i);
+        o.x1=left.x+left.w; o.x2=right.x;
+      } else { o.mode="arc"; o.row=e.a.row; useGap(o.row,o);
+        o.xa=e.a.cx+port(e.a,"b",i); o.xb=e.b.cx+port(e.b,"b",i); }
+      return;
+    }
+    // vertical relation
+    let ux=U.cx+port(U,"b",i), lx=L.cx+port(L,"t",i);
+    if(U.kind==="bar"&&L.kind!=="bar") ux=lx;
+    else if(L.kind==="bar"&&U.kind!=="bar") lx=ux;
+    else if(U.kind==="bar"&&L.kind==="bar") ux=lx=Math.min(U.x+U.w,L.x+L.w)-60;
+    o.ux=ux; o.lx=lx; o.ga=U.row; o.gb=L.row-1;
+    if(L.row===U.row+1){ o.mode= Math.abs(ux-lx)<1?"straight":"elbow1"; if(o.mode==="elbow1") useGap(o.ga,o); }
+    else if(Math.abs(ux-lx)<1 && freeAt(ux,U.row,L.row)){ o.mode="straight"; }
+    else if(freeAt(lx,U.row,L.row)){ o.mode="elbowTop"; useGap(o.ga,o); }
+    else if(freeAt(ux,U.row,L.row)){ o.mode="elbowBot"; useGap(o.gb,o); }
+    else { o.mode="detour"; useGap(o.ga,o); useGap(o.gb,o);
+      const mid=(ux+lx)/2; let best=0,bd=1e9; for(let c=0;c<G.cols-1;c++){const d=Math.abs(colGapX(c)-mid); if(d<bd){bd=d;best=c;}}
+      o.gx=colGapX(best); }
+  });
+  /* 4. assign lanes within each gap (sorted by horizontal span so nested paths don't cross) */
+  const laneY={};
+  for(const g in gapUse){
+    const arr=gapUse[g]; const gi=+g;
+    const top=G.rowBot(gi)+10, bot=(gi+1<G.rowY.length?G.rowTop(gi+1):G.rowBot(gi)+60)-10;
+    const span=o=>{ const xs=o.mode==="arc"?[o.xa,o.xb]:[o.ux,o.lx,o.gx].filter(v=>v!==undefined); return (Math.min(...xs)+Math.max(...xs))/2; };
+    arr.sort((p,q)=>span(p)-span(q));
+    arr.forEach((o,k)=>{ const y=top+(k+1)*(bot-top)/(arr.length+1); laneY[g+"#"+o.i]=y; });
+  }
+  const R=10;
+  const rounded=pts=>{
+    let d="M"+pts[0][0]+","+pts[0][1];
+    for(let i=1;i<pts.length-1;i++){
+      const p0=pts[i-1],p1=pts[i],p2=pts[i+1];
+      const l1=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]), l2=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]);
+      const r=Math.min(R,l1/2,l2/2);
+      if(r<1){d+=" L"+p1[0]+","+p1[1];continue;}
+      const a=[p1[0]+(p0[0]-p1[0])*r/l1,p1[1]+(p0[1]-p1[1])*r/l1], b=[p1[0]+(p2[0]-p1[0])*r/l2,p1[1]+(p2[1]-p1[1])*r/l2];
+      d+=" L"+a[0]+","+a[1]+" Q"+p1[0]+","+p1[1]+" "+b[0]+","+b[1];
+    }
+    const z=pts[pts.length-1]; d+=" L"+z[0]+","+z[1]; return d;
+  };
+  info.forEach(o=>{
+    const {e,U,L}=o; let pts;
+    if(o.mode==="h"){
+      pts= Math.abs(o.y1-o.y2)<1? [[o.x1,o.y1],[o.x2,o.y2]] : [[o.x1,o.y1],[(o.x1+o.x2)/2,o.y1],[(o.x1+o.x2)/2,o.y2],[o.x2,o.y2]];
+    } else if(o.mode==="arc"){
+      const y=laneY[o.row+"#"+o.i], by=G.rowBot(o.row);
+      pts=[[o.xa,by],[o.xa,y],[o.xb,y],[o.xb,by]];
+    } else {
+      const uy=U.y+U.h, ly=L.y;
+      if(o.mode==="straight") pts=[[o.ux,uy],[o.lx,ly]];
+      else if(o.mode==="elbow1"){ const y=laneY[o.ga+"#"+o.i]; pts=[[o.ux,uy],[o.ux,y],[o.lx,y],[o.lx,ly]]; }
+      else if(o.mode==="elbowTop"){ const y=laneY[o.ga+"#"+o.i]; pts=[[o.ux,uy],[o.ux,y],[o.lx,y],[o.lx,ly]]; }
+      else if(o.mode==="elbowBot"){ const y=laneY[o.gb+"#"+o.i]; pts=[[o.ux,uy],[o.ux,y],[o.lx,y],[o.lx,ly]]; }
+      else { const y1=laneY[o.ga+"#"+o.i], y2=laneY[o.gb+"#"+o.i], gx=o.gx+((o.i%5)-2)*5;
+        pts=[[o.ux,uy],[o.ux,y1],[gx,y1],[gx,y2],[o.lx,y2],[o.lx,ly]]; }
+    }
+    // path direction must follow edge direction (from → to)
+    const aIsUpper = e.a===U && !o.same;
+    if(o.same){ const leftIsA = e.a.cx<e.b.cx; if(!leftIsA && o.mode==="h") pts.reverse(); if(o.mode==="arc"){ /* a→b */ } }
+    else if(!aIsUpper) pts.reverse();
+    e.pts=pts; e.d=rounded(pts);
+    // label anchor: middle of longest segment
+    let best=0,bi=0; for(let i=0;i<pts.length-1;i++){const l=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]); if(l>best){best=l;bi=i;}}
+    e.lx=(pts[bi][0]+pts[bi+1][0])/2; e.ly=(pts[bi][1]+pts[bi+1][1])/2;
+    if(best<150 && pts[bi][1]===pts[bi+1][1] && (o.mode==="h")) e.ly-=G.nodeH/2+14;
+  });
+}
+
+/* ============================================================================
+   RENDER
+   ========================================================================== */
+const svg=$("#svg"), stage=$("#stage"), panel=$("#panel");
+let cur=null, vp=null, view={x:0,y:0,k:1};
+let state={sel:null, selType:null, flow:null, anim:true};
+let nodeEls={}, edgeEls={};
+
+const mk=f=>"ar-"+String(f).replace(/\W/g,"_");
+function lighten(hex,a){const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return `rgba(${r},${g},${b},${a})`;}
+
+function render(G){
+  cur=G; svg.innerHTML=""; nodeEls={}; edgeEls={}; state.sel=null; state.selType=null; state.flow=null;
+  closePanel();
+  const defs=el("defs",{},svg);
+  for(const f in FLOWS){ const m=el("marker",{id:mk(f),viewBox:"0 0 10 10",refX:"8.5",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse",markerUnits:"userSpaceOnUse"},defs); el("path",{d:"M0,1 L9,5 L0,9 z",fill:FLOWS[f].c},m); }
+  vp=el("g",{id:"vp"},svg);
+  // bands
+  G.bands.forEach(b=>{
+    const y0=G.rowTop(b.r0)-26, y1=G.rowBot(b.r1)+26;
+    el("rect",{class:"band",x:14,y:y0,width:G.W-28,height:y1-y0,rx:16},vp);
+    const t=el("text",{class:"band-lab",x:30,y:y0+22},vp); t.textContent=b.label;
+  });
+  if(G.frame){ const y0=G.rowTop(G.frame.r0)-40, y1=G.rowBot(G.frame.r1)+40;
+    el("rect",{class:"frame",x:G.x0-48,y:y0,width:G.W-G.x0+8,height:y1-y0,rx:22},vp);
+    const t=el("text",{class:"frame-lab",x:G.x0-34,y:y0-8},vp); t.textContent=G.frame.label; }
+  // bars first (under edges)
+  const gNodesBar=el("g",{},vp), gEdges=el("g",{},vp), gBarLab=el("g",{},vp), gNodes=el("g",{},vp), gLab=el("g",{},vp);
+  G.nodes.filter(n=>n.kind==="bar").forEach(n=>drawNode(n,gNodesBar,gBarLab));
+  // edges
+  G.edges.forEach(e=>{
+    const f=e.flows[0], col=FLOWS[f].c;
+    const g=el("g",{"data-id":e.id},gEdges);
+    const base=el("path",{class:"edge"+(e.dash?" dash":""),d:e.d,stroke:col,"marker-end":"url(#"+mk(f)+")"},g);
+    if(e.bi){ base.setAttribute("marker-start","url(#"+mk(f)+")"); }
+    const dots=el("path",{class:"flowdots"+(e.bi?"":""),d:e.d,stroke:col},g);
+    const hit=el("path",{class:"hit",d:e.d},g);
+    hit.addEventListener("pointerenter",()=>showLab(e,true));
+    hit.addEventListener("pointerleave",()=>{ if(!(state.selType==="edge"&&state.sel===e.id)) showLab(e,false); });
+    hit.addEventListener("click",ev=>{ev.stopPropagation(); select("edge",e.id);});
+    // label
+    const lab=el("g",{class:"elab",opacity:0,"pointer-events":"none"},gLab);
+    const txt=el("text",{x:e.lx,y:e.ly+4,"text-anchor":"middle"},lab); const short=e.label.length>58?e.label.slice(0,56)+"…":e.label; txt.textContent=short;
+    lab.setAttribute("data-id",e.id);
+    edgeEls[e.id]={g,base,dots,lab,txt};
+  });
+  G.nodes.filter(n=>n.kind!=="bar").forEach(n=>drawNode(n,gNodes));
+  // size label boxes after text exists
+  Object.values(edgeEls).forEach(o=>{ const bb=o.txt.getBBox(); const r=el("rect",{x:bb.x-8,y:bb.y-4,width:bb.width+16,height:bb.height+8,rx:7},null); o.lab.insertBefore(r,o.txt); });
+  $("#srcline").textContent=G.source;
+  $("#note").innerHTML=G.note;
+  buildLegend(G); buildChips(G);
+  fit(false);
+}
+
+function showLab(e,on){ const o=edgeEls[e.id]; if(!o)return; o.lab.setAttribute("opacity",on?1:0); if(on) o.lab.parentNode.appendChild(o.lab); }
+
+function drawNode(n,parent,barLab){
+  const c=LAYERS[n.layer].c;
+  const g=el("g",{class:"node "+n.kind+(n.kind==="bar"?" bar":""),"data-id":n.id,transform:`translate(${n.x},${n.y})`},parent);
+  g.style.setProperty("--c",c); g.style.setProperty("--cg",lighten(c,.45));
+  el("rect",{class:"box",width:n.w,height:n.h,rx:n.kind==="bar"?14:12},g);
+  el("rect",{class:"acc",x:0,y:12,width:4,height:n.h-24,rx:2},g);
+  const clip=(s,m)=>s.length>m?s.slice(0,m-1)+"…":s;
+  if(n.kind==="bar"){
+    const bl=el("g",{class:"barlab",transform:`translate(${n.x},${n.y})`,"pointer-events":"none"},barLab); bl.style.setProperty("--c",c);
+    const t1=el("text",{class:"t",x:22,y:26},bl); t1.textContent=n.title;
+    const t2=el("text",{class:"s",x:22,y:45},bl); t2.textContent=n.sub;
+    const t3=el("text",{class:"g","text-anchor":"end",x:n.w-20,y:26},bl); t3.textContent=n.tag;
+    [t1,t2,t3].forEach(t=>{ const b=t.getBBox(); bl.insertBefore(el("rect",{x:b.x-6,y:b.y-2,width:b.width+12,height:b.height+4,rx:5},null),bl.firstChild); });
+    bl.dataset.node=n.id; (nodeEls[n.id+"#lab"]=bl);
+  } else {
+    const cw=Math.floor((n.w-34)/6.1);
+    el("text",{class:"t",x:18,y:27},g).textContent=clip(n.title,Math.floor((n.w-30)/8));
+    el("text",{class:"s",x:18,y:46},g).textContent=clip(n.sub,Math.floor((n.w-30)/5.6));
+    const t=el("text",{class:"g",x:18,y:n.h-11},g); t.textContent=clip(n.tag,cw);
+  }
+  g.addEventListener("click",ev=>{ev.stopPropagation(); select("node",n.id);});
+  nodeEls[n.id]=g;
+}
+
+function buildLegend(G){
+  const used=[...new Set(G.nodes.map(n=>n.layer))];
+  $("#legend").innerHTML=used.map(l=>`<div class="r"><span class="sw" style="background:${LAYERS[l].c}"></span>${esc(LAYERS[l].n)}</div>`).join("")+
+    (G.nodes.some(n=>n.kind==="ext")?`<div class="r" style="margin-top:3px"><span class="sw" style="background:none;border:1px dashed #64748b"></span>external process / service</div>`:"");
+}
+function buildChips(G){
+  const flows=[...new Set(G.edges.flatMap(e=>e.flows))];
+  const box=$("#chips"); box.innerHTML="";
+  const all=document.createElement("button"); all.className="chip on"; all.textContent="All flows"; all.onclick=()=>setFlow(null); all.dataset.f=""; box.appendChild(all);
+  flows.forEach(f=>{ const b=document.createElement("button"); b.className="chip"; b.dataset.f=f; b.innerHTML=`<i style="background:${FLOWS[f].c}"></i>${esc(FLOWS[f].n)}`; b.onclick=()=>setFlow(state.flow===f?null:f); box.appendChild(b); });
+}
+
+/* ---------- selection / highlight ---------- */
+function connected(id){ return cur.edges.filter(e=>e.from===id||e.to===id); }
+function apply(){
+  const nodes=new Set(), edges=new Set(); let any=false;
+  if(state.selType==="node"){
+    any=true; const n=cur.byId[state.sel]; nodes.add(n.id);
+    connected(n.id).forEach(e=>{ if(state.flow&&!e.flows.includes(state.flow))return; edges.add(e.id); nodes.add(e.from); nodes.add(e.to); });
+    if(n.composes) n.composes.forEach(x=>nodes.add(x));
+  } else if(state.selType==="edge"){
+    any=true; const e=cur.edges.find(x=>x.id===state.sel); edges.add(e.id); nodes.add(e.from); nodes.add(e.to);
+  } else if(state.flow){
+    any=true; cur.edges.forEach(e=>{ if(e.flows.includes(state.flow)){ edges.add(e.id); nodes.add(e.from); nodes.add(e.to);} });
+  }
+  for(const id in nodeEls){ if(id.endsWith("#lab")){ nodeEls[id].classList.toggle("dim",any&&!nodes.has(id.slice(0,-4))); continue; } const g=nodeEls[id]; g.classList.toggle("dim",any&&!nodes.has(id)); g.classList.toggle("sel",state.selType==="node"&&state.sel===id); }
+  for(const id in edgeEls){ const o=edgeEls[id]; const on=any&&edges.has(id); o.g.classList.toggle("dim",any&&!on); o.base.classList.toggle("hi",on);
+    o.dots.style.opacity=(any&&!on)?0:"";
+    const showLabel=on&&(state.selType==="edge"||state.flow||state.selType==="node");
+    o.lab.setAttribute("opacity",showLabel&&(state.selType==="edge"||state.flow)?1:0);
+    if(showLabel&&(state.selType==="edge"||state.flow)) o.lab.parentNode.appendChild(o.lab);
+  }
+  document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",(c.dataset.f||null)===(state.flow||null)));
+}
+function setFlow(f){ state.flow=f; if(state.selType==="edge"){state.sel=null;state.selType=null;closePanel();} apply(); }
+function select(type,id){ state.sel=id; state.selType=type; apply(); openPanel(type,id); }
+function clearSel(){ state.sel=null; state.selType=null; apply(); closePanel(); }
+
+/* ---------- side panel ---------- */
+function flowTag(f){return `<span class="tag l" style="--c:${FLOWS[f].c}">${esc(FLOWS[f].n)}</span>`;}
+function edgeItem(e,from){
+  const other = from?cur.byId[e.to]:cur.byId[e.from]; const arrow=e.bi?"⇄":(from?"→":"←");
+  return `<button class="edgeitem" data-edge="${e.id}"><span class="dot" style="background:${FLOWS[e.flows[0]].c}"></span><span><b>${arrow} ${esc(other.title)}</b><small>${esc(e.label)}</small></span></button>`;
+}
+function openPanel(type,id){
+  const c=LAYERS; let h='<button class="btn x" id="px">✕</button><div class="in">';
+  if(type==="node"){
+    const n=cur.byId[id]; const col=LAYERS[n.layer].c;
+    h+=`<h2>${esc(n.title)}</h2><div class="sub">${esc(n.sub)}</div>`;
+    h+=`<div class="meta"><span class="tag l" style="--c:${col}">${esc(LAYERS[n.layer].n)}</span>${n.tag?`<span class="tag">${esc(n.tag)}</span>`:""}</div>`;
+    h+=`<p>${esc(n.desc||"")}</p>`;
+    if(n.facts&&n.facts.length) h+=`<h3>Details</h3><ul style="--c:${col}">`+n.facts.map(f=>`<li>${esc(f)}</li>`).join("")+`</ul>`;
+    if(n.members) h+=`<h3>Files in this module · ${n.members.length}</h3>`+n.members.map(m=>`<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#0d1524"><div style="font:700 13px var(--mono);color:#f1f5fb">${esc(m.title)}</div><div style="color:var(--mut);font-size:11.5px;margin:2px 0 6px">${esc(m.sub)}${m.tag?" · "+esc(m.tag):""}</div><div style="font-size:12.5px;line-height:1.5;color:#cfd7e6">${esc(m.desc||"")}</div>${(m.facts&&m.facts.length)?`<ul style="--c:${LAYERS[m.layer].c};margin-top:6px">`+m.facts.map(f=>`<li>${esc(f)}</li>`).join("")+`</ul>`:""}${(m.files&&m.files.length)?`<div style="margin-top:6px">`+m.files.map(x=>`<code style="margin-right:6px">${esc(x)}</code>`).join("")+`</div>`:""}</div>`).join("");
+    if(n.composes) h+=`<h3>Composes (highlighted)</h3><div>`+n.composes.map(x=>`<span class="tag" style="margin:0 5px 5px 0;display:inline-block">${esc(cur.byId[x]?cur.byId[x].title:x)}</span>`).join("")+`</div>`;
+    const out=connected(id).filter(e=>e.from===id), inn=connected(id).filter(e=>e.to===id);
+    if(out.length) h+=`<h3>Outgoing · ${out.length}</h3>`+out.map(e=>edgeItem(e,true)).join("");
+    if(inn.length) h+=`<h3>Incoming · ${inn.length}</h3>`+inn.map(e=>edgeItem(e,false)).join("");
+    if(!n.members&&n.imports&&n.imports.length) h+=`<h3>Module imports</h3><div>`+n.imports.map(x=>`<code style="margin-right:6px">${esc(x)}</code>`).join("")+`</div>`;
+    if(!n.members&&n.files&&n.files.length) h+=`<h3>Source</h3><div>`+n.files.map(x=>`<div><code>${esc(x)}</code></div>`).join("")+`</div>`;
+  } else {
+    const e=cur.edges.find(x=>x.id===id); const a=e.a,b=e.b;
+    h+=`<h2>${esc(a.title)} ${e.bi?"⇄":"→"} ${esc(b.title)}</h2><div class="sub">${e.bi?"Request / response":"One-way"} connection</div>`;
+    h+=`<div class="meta">${e.flows.map(flowTag).join("")}${e.dash?'<span class="tag">inactive by default</span>':""}</div>`;
+    h+=`<p>${esc(e.label)}</p>`;
+    if(e.parts&&e.parts.length>1) h+=`<h3>Aggregated from ${e.parts.length} file-level connections</h3><ul>`+e.parts.map(p=>`<li><b style="color:#e6eaf2">${esc(cur.byFile?(cur.byFile[p.from]||p.from):p.from)} ${p.bi?"⇄":"→"} ${esc(cur.byFile?(cur.byFile[p.to]||p.to):p.to)}</b><br>${esc(p.label)}${p.src?`<br><code>${esc(p.src)}</code>`:""}</li>`).join("")+"</ul>";
+    else if(e.src) h+=`<h3>Evidence in source</h3><code>${esc(e.src)}</code>`;
+    h+=`<h3>Endpoints</h3><button class="edgeitem" data-node="${a.id}"><span class="dot" style="background:${LAYERS[a.layer].c}"></span><span><b>${esc(a.title)}</b><small>${esc(a.sub)}</small></span></button><button class="edgeitem" data-node="${b.id}"><span class="dot" style="background:${LAYERS[b.layer].c}"></span><span><b>${esc(b.title)}</b><small>${esc(b.sub)}</small></span></button>`;
+  }
+  h+="</div>";
+  panel.innerHTML=h; panel.classList.remove("closed"); document.body.classList.remove("pclosed");
+  $("#px").onclick=clearSel;
+  panel.querySelectorAll("[data-edge]").forEach(b=>b.onclick=()=>select("edge",b.dataset.edge));
+  panel.querySelectorAll("[data-node]").forEach(b=>b.onclick=()=>select("node",b.dataset.node));
+  panel.scrollTop=0;
+}
+function closePanel(){ panel.classList.add("closed"); document.body.classList.add("pclosed"); }
+
+/* ---------- pan / zoom ---------- */
+function setView(){ vp.setAttribute("transform",`translate(${view.x},${view.y}) scale(${view.k})`); }
+function fit(animate){
+  const r=stage.getBoundingClientRect(); const pad=24;
+  const nb=$("#note").getBoundingClientRect(); const top=Math.max(pad,(nb.height||0)+22);
+  const k=Math.min((r.width-pad*2)/cur.W,(r.height-top-pad)/cur.H);
+  view.k=Math.max(.15,Math.min(1.1,k)); view.x=(r.width-cur.W*view.k)/2; view.y=top+Math.max(0,(r.height-top-pad-cur.H*view.k)/2);
+  setView();
+}
+function zoomAt(f,cx,cy){ const k=Math.max(.15,Math.min(3.2,view.k*f)); const r=k/view.k; view.x=cx-(cx-view.x)*r; view.y=cy-(cy-view.y)*r; view.k=k; setView(); }
+stage.addEventListener("wheel",ev=>{ ev.preventDefault(); const r=stage.getBoundingClientRect();
+  const f=Math.exp(-ev.deltaY*(ev.ctrlKey?0.01:0.0016)); zoomAt(f,ev.clientX-r.left,ev.clientY-r.top); },{passive:false});
+const ptrs=new Map(); let last=null, moved=false, pinch=0;
+stage.addEventListener("pointerdown",ev=>{ if(ev.target.closest&&(ev.target.closest(".node")||ev.target.closest(".hit")||ev.target.closest("#panel")))return;
+  stage.setPointerCapture(ev.pointerId); ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY}); last={x:ev.clientX,y:ev.clientY}; moved=false; stage.classList.add("drag"); });
+stage.addEventListener("pointermove",ev=>{ if(!ptrs.has(ev.pointerId))return; ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+  if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); const r=stage.getBoundingClientRect(); if(pinch) zoomAt(d/pinch,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top); pinch=d; moved=true; return; }
+  const dx=ev.clientX-last.x, dy=ev.clientY-last.y; if(Math.abs(dx)+Math.abs(dy)>2)moved=true; view.x+=dx; view.y+=dy; last={x:ev.clientX,y:ev.clientY}; setView(); });
+const endp=ev=>{ ptrs.delete(ev.pointerId); pinch=0; if(!ptrs.size){stage.classList.remove("drag"); } };
+stage.addEventListener("pointerup",ev=>{ const wasMove=moved; endp(ev); if(!wasMove && !ev.target.closest(".node") && !ev.target.closest(".hit")) clearSel(); });
+stage.addEventListener("pointercancel",endp);
+$("#zin").onclick=()=>{const r=stage.getBoundingClientRect(); zoomAt(1.25,r.width/2,r.height/2);};
+$("#zout").onclick=()=>{const r=stage.getBoundingClientRect(); zoomAt(0.8,r.width/2,r.height/2);};
+$("#fit").onclick=()=>fit(true);
+$("#anim").onchange=e=>document.body.classList.toggle("noanim",!e.target.checked);
+window.addEventListener("resize",()=>fit(false));
+window.addEventListener("keydown",ev=>{ if(ev.key==="Escape")clearSel(); if(ev.key==="0")fit(true); if(ev.key==="+"||ev.key==="=")$("#zin").click(); if(ev.key==="-")$("#zout").click(); });
+
+/* ---------- tabs ---------- */
+let project="cyj", level="modules";
+function buildTabs(){
+  const t=$("#tabs"); t.innerHTML="";
+  Object.keys(GRAPHS).forEach(k=>{ const b=document.createElement("button"); b.className="tab"; b.role="tab"; b.textContent=GRAPHS[k].label; b.dataset.k=k; b.onclick=()=>show(k,level); t.appendChild(b); });
+  const l=$("#levels"); l.innerHTML="";
+  [["modules","Modules"],["files","Files"]].forEach(([v,n])=>{ const b=document.createElement("button"); b.className="tab"; b.textContent=n; b.dataset.v=v; b.onclick=()=>show(project,v); l.appendChild(b); });
+}
+function show(k,lv){
+  project=k; level=lv; const G=GRAPHS[k][lv];
+  if(!G.byId){ layout(G); if(lv==="modules"){ G.byFile={}; GRAPHS[k].files.nodes.forEach(n=>G.byFile[n.id]=n.title); } }
+  document.querySelectorAll("#tabs .tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.k===k));
+  document.querySelectorAll("#levels .tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===lv));
+  render(G); history.replaceState(null,"","#"+k+(lv==="files"?"-files":""));
+}
+buildTabs();
+{ const h=location.hash.slice(1); const k=h.startsWith("jetcog")?"jetcog":"cyj"; show(k,h.endsWith("-files")?"files":"modules"); }
+</script>
+</body>
+</html>

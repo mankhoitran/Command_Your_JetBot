@@ -1,27 +1,32 @@
-# Python
+# Python bytecode, native extensions and packaging
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
+*.egg-info/
+.eggs/
+build/
+dist/
 
-PULL_REQUEST_feat-monitor-dashboard.md
-
-# Virtual environments
-venv/
+# Local Python / ASR environments
+.runtime/
 .venv/
+venv/
 env/
 ENV/
 .conda/
-*.egg-info/
-dist/
-build/
-.eggs/
 
-# Models / engines / weights (large binaries, rebuilt per-device)
+# Model weights, inference engines and downloaded model files
+models/
+weights/
+checkpoints/
+*.gguf
+*.ggml
+*.safetensors
+*.onnx
 *.engine
 *.plan
 *.trt
-*.onnx
 *.pth
 *.pt
 *.ckpt
@@ -30,42 +35,100 @@ build/
 *.pb
 *.uff
 *.pkl
+*.pickle
 *.h5
+*.hdf5
 *.t7
-models/
-weights/
-checkpoints/
+*.tflite
+*.mlmodel
 
-# Caches
+# Images / camera captures
+images/
+image/
+captures/
+snapshots/
+screenshots/
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.bmp
+*.tif
+*.tiff
+*.heic
+*.heif
+*.ico
+*.raw
+*.npy
+*.npz
+
+# Audio / video datasets and recordings
+datasets/
+test_audio/
+recordings/
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.mp4
+*.webm
+*.avi
+*.mov
+*.mkv
+*.pcm
+
+# Downloaded archives
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.tar.bz2
+*.tar.xz
+*.7z
+*.rar
+
+# Runtime state, evaluation outputs, reports and local certificates
+/data/*
+!/data/.gitkeep
+outputs/
+artifacts/
+*.log
+*.pid
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+
+# Secrets / local environment (keep the example safe to commit)
+.env
+.env.*
+!.env.example
+secrets.yaml
+local.yaml
+credentials.json
+*.pem
+*.key
+
+# Caches and temporary files
 .cache/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
 .jupyter/
 .ipynb_checkpoints/
-*.log
 *.tmp
+*.temp
 
-# Secrets / local env (API keys stay off git)
-.env
-.env.*
-!.env.example
-secrets.yaml
-local.yaml
-
-# Runtime data (local state, not source) / API_KEY, TOKEN
-data/github_key.txt
-data/ssl/
-data/*.json
-data/*.db
-data/*.sqlite*
-data/ssl/
-data/live_settings.json
-!data/.gitkeep
-
-# Reference clones (patterns only, not vendored code)
+# Local reference clones; keep their source notes
 .references/*
 !.references/NOTES.md
+
+# Preserve the existing local documentation exclusion
+/docs/
+/PULL_REQUEST_feat-monitor-dashboard.md
 
 # OS / editors
 .DS_Store
@@ -75,12 +138,3 @@ Thumbs.db
 *.swp
 *.swo
 *~
-
-#Docs
-docs/
-
-
-
-# API Key/ Github Token
-/data/github_key.txt
-

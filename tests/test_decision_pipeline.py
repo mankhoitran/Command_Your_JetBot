@@ -375,3 +375,26 @@ class TestCancellationLifecycle(SequencerFixture,unittest.TestCase):
         self.seq._tick()
         self.assertFalse(self.seq.is_running())
         self.assertEqual(self.tasks.state,'CANCELLED')
+
+
+class TestCompactWorldOccupancy(unittest.TestCase):
+    def side(self,bins):
+        from types import SimpleNamespace
+        from jetbot_core.world import WorldState
+        from jetbot_core.typesafe_client import build_compact_world
+        world=WorldState()
+        world.update_obstacles(.2,bins,True,'center',1.,'test')
+        return build_compact_world(world,SimpleNamespace(allow_motion=False,estop=False))['free_side']
+    def test_left_blocked_right_open(self):
+        self.assertEqual(self.side([.95,.85,.5,.05,.02]),'right')
+    def test_right_blocked_left_open(self):
+        self.assertEqual(self.side([.02,.05,.5,.85,.95]),'left')
+    def test_uses_entire_half_not_edge(self):
+        self.assertEqual(self.side([.95,0.,.5,.6,.6]),'left')
+    def test_center_does_not_bias_sides(self):
+        self.assertEqual(self.side([.1,.1,1.,.1,.1]),'center')
+    def test_empty_and_single_center(self):
+        self.assertEqual(self.side([]),'center')
+        self.assertEqual(self.side([1.]),'center')
+    def test_seven_bins(self):
+        self.assertEqual(self.side([1.,1.,0.,.5,.1,.1,.1]),'right')

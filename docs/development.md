@@ -30,7 +30,7 @@ E-STOP is the red button and `POST /api/estop`. It does not wait for the LLM.
 |---|---|
 | `JETBOT_WEB_PORT` | HTTP port |
 | `JETBOT_LLM_URL` | OpenAI-compatible base, default `http://192.168.20.150:8008/v1` |
-| `JETBOT_WHISPER_URL` | whisper.cpp, default `http://192.168.20.150:8003` |
+| `JETBOT_WHISPER_URL` | whisper.cpp HTTP, default `http://127.0.0.1:8003` (local `scripts/run_whisper.sh`) |
 | `OPENROUTER_API_KEY` | OpenRouter key for Jev (`~typesafe/jev-latest`) |
 | `TYPESAFE_API_KEY` | alias of OpenRouter key (legacy name) |
 | `JETBOT_SIMULATE` | force simulate-if-missing |
@@ -44,7 +44,10 @@ Runtime unlock without restart: console **UNLOCK WHEELS**, click the
 MOTION pill, or `POST /api/motion` with `{"allow": true}`. Hold **MIC**
 on the command bar to talk; audio is sent to `/api/whisper`.
 
-Remote LLM and Whisper URLs must stay on `.150` unless you change the config on purpose.
+Remote LLM stays on `.150` unless you change it on purpose. Whisper is local
+(`127.0.0.1:8003`) via `scripts/setup_whisper.sh` + `scripts/run_whisper.sh`.
+That process is CPU-only tiny-q5_1 and is **not** part of the 20 Hz safety loop.
+If it is down, voice fails with `WhisperUnavailable`; pad / STOP still work.
 
 ## Tests
 

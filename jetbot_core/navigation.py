@@ -32,6 +32,7 @@ class LocalPlanner(object):
         self._stop = threading.Event()
         self._thread = None
         self.hz = float(cfg.get("loops", {}).get("navigation_hz", 10))
+        self._step_id = None
         self._until = 0.0
         self._manual_until = 0.0
         self._corr_id = None
@@ -51,11 +52,12 @@ class LocalPlanner(object):
             self._thread.join(timeout=2.0)
             self._thread = None
 
-    def set_mode(self, mode, duration_s=0.6, target=None):
+    def set_mode(self, mode, duration_s=0.6, target=None, step_id=None):
         from .telemetry import get_corr_id
         corr_id = get_corr_id()
         with self._lock:
             self.mode = mode
+            self._step_id = step_id
             self.target = target
             self._until = time.time() + float(duration_s)
             if mode in ("forward", "left", "right", "backup", "stop", "scan"):
@@ -99,14 +101,20 @@ class LocalPlanner(object):
             until = self._until
             target = self.target
             corr_id = self._corr_id
+            step_id = self._step_id
         now = time.time()
         if mode != "idle" and mode != "recovery" and now > until:
+            finished_mode = mode
             with self._lock:
+                if self._until != until or self._step_id != step_id:
+                    return MotionCommand(0, 0, "nav-superseded", 0.05)
+                self._step_id = None
                 self.mode = "idle"
                 self.target = None
             mode = "idle"
             target = None
             self.world.set_navigation(mode="idle", current_target=None)
+            self.bus.emit(EventType.STEP_COMPLETED, "nav", {"mode": finished_mode, "step_id": step_id}, corr_id=corr_id)
         obs = view["obstacles"]
         bins = obs.get("bins") or []
         front = obs.get("front_m")

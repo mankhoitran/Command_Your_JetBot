@@ -297,8 +297,8 @@ class AgentPlanFallbackTests(unittest.TestCase):
 class ConfigTests(unittest.TestCase):
     def test_loads_yaml(self):
         cfg = load_config(os.path.join(ROOT, "config.yaml"))
-        self.assertEqual(cfg["llm"]["base_url"], "http://192.168.20.150:8008/v1")
-        self.assertEqual(cfg["whisper"]["base_url"], "http://192.168.20.150:8003")
+        self.assertEqual(cfg["llm"]["base_url"], "http://192.168.20.150:8443/v1")
+        self.assertEqual(cfg["whisper"]["base_url"], "http://127.0.0.1:8003")
 
 
 class FakeJetbotRobot(object):
